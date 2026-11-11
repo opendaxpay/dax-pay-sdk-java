@@ -418,7 +418,7 @@ public class DemoServer {
             if (msg.contains("响应验签失败")) {
                 result.put("hint", "平台响应验签失败：请核对「连接配置」中的平台公钥");
             } else if (msg.contains("HTTP 404")) {
-                result.put("hint", "网关未放行「商户开放 API」(/unipay) 接口组，需在部署面板开启");
+                result.put("hint", "网关/反向代理未放行「商户开放 API」(/unipay) 前缀，请在接入层放行后重试");
             }
         } finally {
             result.put("requestBody", captured[0]);
