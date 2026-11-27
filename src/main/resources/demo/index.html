@@ -293,11 +293,12 @@
     { key: 'infoContent', ph: '报备内容', type: 'String' }
   ];
 
-  // ===== 接口定义（15 个开放接口，按业务域分组） =====
+  // ===== 接口定义（14 个开放接口，按业务域分组） =====
   // 字段元数据同时驱动三件事：表单渲染 / 请求体组装 / SDK 调用代码生成
+  // api 为平台侧实际端点（演示页只展示，实际请求路径由 SDK 内部常量决定）
   var INTERFACES = [
     {
-      key: 'pay', group: '支付', name: '支付下单', action: '/demo/pay',
+      key: 'pay', group: '支付', name: '支付下单', action: '/demo/pay', api: '/unipay/pay',
       paramClass: 'PayParam', method: 'pay', resultClass: 'NormalPayResult',
       fields: [
         { key: 'bizOrderNo', label: '商户订单号', req: true, gen: 'PAY_' },
@@ -325,7 +326,7 @@
       ]
     },
     {
-      key: 'close', group: '支付', name: '关闭订单', action: '/demo/close',
+      key: 'close', group: '支付', name: '关闭订单', action: '/demo/close', api: '/unipay/pay/close',
       paramClass: 'CloseParam', method: 'close', resultClass: 'Void',
       fields: [
         { key: 'orderNo', label: '平台订单号(tradeNo)', hint: '与商户订单号二选一，优先本字段' },
@@ -334,25 +335,26 @@
       ]
     },
     {
-      key: 'query-pay-order', group: '支付', name: '查支付单', action: '/demo/query-pay-order',
+      key: 'query-pay-order', group: '支付', name: '查支付单', action: '/demo/query-pay-order', api: '/unipay/pay/query',
       paramClass: 'PayQueryParam', method: 'queryPayOrder', resultClass: 'PayOrderResult',
       fields: [
-        { key: 'orderNo', label: '平台业务单号', hint: '与商户订单号二选一，优先本字段' },
-        { key: 'bizOrderNo', label: '商户订单号', gen: 'PAY_' }
+        { key: 'orderNo', label: '平台单号(tradeNo 优先)', hint: '资金交易号优先，兼容平台业务单号；与商户订单号可组合' },
+        { key: 'bizOrderNo', label: '商户订单号', gen: 'PAY_' },
+        { key: 'outOrderNo', label: '通道系统交易号' }
       ]
     },
     {
-      key: 'sync-pay-order', group: '支付', name: '同步支付单', action: '/demo/sync-pay-order',
+      key: 'sync-pay-order', group: '支付', name: '同步支付单', action: '/demo/sync-pay-order', api: '/unipay/pay/sync',
       paramClass: 'PaySyncParam', method: 'syncPayOrder', resultClass: 'PaySyncResult',
       fields: [
-        { key: 'orderNo', label: '平台业务单号' },
+        { key: 'orderNo', label: '平台单号(tradeNo 优先)' },
         { key: 'bizOrderNo', label: '商户订单号', gen: 'PAY_' },
         { key: 'outOrderNo', label: '通道系统交易号' }
       ]
     },
 
     {
-      key: 'refund', group: '退款', name: '退款', action: '/demo/refund',
+      key: 'refund', group: '退款', name: '退款', action: '/demo/refund', api: '/unipay/refund',
       paramClass: 'RefundParam', method: 'refund', resultClass: 'RefundResult',
       fields: [
         { key: 'tradeNo', label: '原支付资金交易号', hint: '与商户订单号二选一，优先本字段' },
@@ -363,7 +365,7 @@
       ]
     },
     {
-      key: 'query-refund-order', group: '退款', name: '查退款单', action: '/demo/query-refund-order',
+      key: 'query-refund-order', group: '退款', name: '查退款单', action: '/demo/query-refund-order', api: '/unipay/refund/query',
       paramClass: 'RefundQueryParam', method: 'queryRefundOrder', resultClass: 'RefundOrderResult',
       fields: [
         { key: 'refundNo', label: '平台退款号', hint: '与商户退款号二选一，优先本字段' },
@@ -371,7 +373,7 @@
       ]
     },
     {
-      key: 'sync-refund-order', group: '退款', name: '同步退款单', action: '/demo/sync-refund-order',
+      key: 'sync-refund-order', group: '退款', name: '同步退款单', action: '/demo/sync-refund-order', api: '/unipay/refund/sync',
       paramClass: 'RefundSyncParam', method: 'syncRefundOrder', resultClass: 'RefundSyncResult',
       fields: [
         { key: 'refundNo', label: '平台退款号' },
@@ -380,7 +382,7 @@
     },
 
     {
-      key: 'transfer', group: '转账', name: '发起转账', action: '/demo/transfer',
+      key: 'transfer', group: '转账', name: '发起转账', action: '/demo/transfer', api: '/unipay/transfer',
       paramClass: 'TransferParam', method: 'transfer', resultClass: 'TransferResult',
       fields: [
         { key: 'channel', label: '转账通道', req: true, opts: TRANSFER_CHANNELS, hint: 'wechat / alipay / douyin' },
@@ -399,7 +401,7 @@
       ]
     },
     {
-      key: 'query-transfer-order', group: '转账', name: '查转账单', action: '/demo/query-transfer-order',
+      key: 'query-transfer-order', group: '转账', name: '查转账单', action: '/demo/query-transfer-order', api: '/unipay/transfer/query',
       paramClass: 'TransferQueryParam', method: 'queryTransferOrder', resultClass: 'TransferOrderResult',
       fields: [
         { key: 'transferNo', label: '平台转账单号', hint: '单独可查' },
@@ -408,7 +410,7 @@
       ]
     },
     {
-      key: 'sync-transfer-order', group: '转账', name: '同步转账单', action: '/demo/sync-transfer-order',
+      key: 'sync-transfer-order', group: '转账', name: '同步转账单', action: '/demo/sync-transfer-order', api: '/unipay/transfer/sync',
       paramClass: 'TransferSyncParam', method: 'syncTransferOrder', resultClass: 'TransferSyncResult',
       fields: [
         { key: 'transferNo', label: '平台转账单号' },
@@ -450,7 +452,7 @@
     },
 
     {
-      key: 'gateway-pre-pay', group: '网关', name: '网关预下单', action: '/demo/gateway-pre-pay',
+      key: 'gateway-pre-pay', group: '网关', name: '网关预下单', action: '/demo/gateway-pre-pay', api: '/unipay/pay/pre',
       paramClass: 'GatewayPrePayParam', method: 'gatewayPrePay', resultClass: 'GatewayPrePayResult',
       fields: [
         { key: 'bizOrderNo', label: '商户订单号', req: true, gen: 'GW_' },
@@ -471,18 +473,7 @@
       ]
     },
     {
-      key: 'gateway-query', group: '网关', name: '网关查单', action: '/demo/gateway-query',
-      paramClass: 'GatewayOrderQueryParam', method: 'gatewayQuery', resultClass: 'GatewayOrderResult',
-      fields: [
-        { key: 'orderNo', label: '平台网关单号' },
-        { key: 'bizOrderNo', label: '商户业务单号', gen: 'GW_' },
-        { key: 'appId', label: '应用号', hint: '留空由 SDK 注入连接配置中的应用号' },
-        { key: 'mchNo', label: '商户号', hint: '留空由 SDK 注入连接配置中的商户号' }
-      ]
-    },
-
-    {
-      key: 'signed-ping', group: '自检', name: '签名自检探针', action: '/demo/signed-ping',
+      key: 'signed-ping', group: '自检', name: '签名自检探针', action: '/demo/signed-ping', api: '/unipay/ping',
       paramClass: 'PingParam', method: 'signedPing', resultClass: 'PingResult',
       fields: [],
       hint: '仅公共参数（由 SDK 注入）。走完整验签链路，一键判定商户号/应用/商户私钥/签名串是否可用；完整诊断用「连接配置 → 测试连接」'
@@ -785,7 +776,7 @@
   function renderForm() {
     var itf = state.current;
     $('formTitle').textContent = itf.name;
-    $('formApi').textContent = 'POST ' + itf.action.replace('/demo/', '/unipay/') +
+    $('formApi').textContent = 'POST ' + (itf.api || itf.action.replace('/demo/', '/unipay/')) +
       '   ｜   ' + itf.paramClass + ' → ' + itf.resultClass;
     var box = $('form');
     box.innerHTML = '';

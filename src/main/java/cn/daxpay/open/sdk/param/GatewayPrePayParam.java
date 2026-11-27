@@ -18,7 +18,7 @@ public class GatewayPrePayParam {
     private Long amount;
     /// 币种 ISO 4217，缺省 cny
     private String currency;
-    /// 网关支付类型：cashier（统一收银台）/ aggregate（聚合扫码一码多付）
+    /// 网关支付类型：cashier（统一收银台）/ aggregate（聚合扫码一码多付），必填
     private String gatewayPayType;
     /// 异步通知地址
     private String notifyUrl;

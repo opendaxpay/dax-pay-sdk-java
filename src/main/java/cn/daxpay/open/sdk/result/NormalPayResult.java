@@ -11,11 +11,13 @@ public class NormalPayResult {
     private String orderNo;
     /// 资金交易号
     private String tradeNo;
-    /// 支付状态（资金态）：init/processing/success/fail/close/cancel
+    /// 支付状态（对外统一枚举）：wait/progress/success/fail/close/cancel/timeout
     private String status;
+    /// 资金态原始编码：init/processing/success/fail/close/cancel
+    private String fundStatus;
     /// 支付参数体（二维码链接/调起参数/跳转 URL）
     private String payBody;
-    /// 支付参数体类型：code_url/pay_info/redirect_url
+    /// 支付参数体类型：link/jsapi/from/identifier/qr_code/json/stripe_checkout/stripe_intent
     private String payBodyType;
 
     public String getBizOrderNo() {
@@ -51,6 +53,15 @@ public class NormalPayResult {
 
     public NormalPayResult setStatus(String status) {
         this.status = status;
+        return this;
+    }
+
+    public String getFundStatus() {
+        return fundStatus;
+    }
+
+    public NormalPayResult setFundStatus(String fundStatus) {
+        this.fundStatus = fundStatus;
         return this;
     }
 

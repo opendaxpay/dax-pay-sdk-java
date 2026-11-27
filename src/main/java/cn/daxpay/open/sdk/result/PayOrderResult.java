@@ -11,6 +11,10 @@ public class PayOrderResult {
     private String orderNo;
     /// 资金交易号
     private String tradeNo;
+    /// 交易形态：normal-普通支付 / gateway-网关支付
+    private String tradeType;
+    /// 网关支付类型（仅网关单）：cashier-统一收银台 / aggregate-聚合扫码
+    private String gatewayType;
     /// 通道系统交易号
     private String outOrderNo;
     /// 支付标题
@@ -21,6 +25,8 @@ public class PayOrderResult {
     private String channel;
     /// 支付方式
     private String method;
+    /// 支付产品编码
+    private String product;
     /// 限制用户支付类型
     private String limitPay;
     /// 金额（分）
@@ -31,12 +37,18 @@ public class PayOrderResult {
     private Long realAmount;
     /// 可退款余额（分）
     private Long refundableBalance;
-    /// 支付状态
+    /// 支付状态（对外统一枚举）：wait/progress/success/fail/close/cancel/timeout
     private String status;
+    /// 资金态原始编码：init/processing/success/fail/close/cancel
+    private String fundStatus;
+    /// 容器业务态原始编码（仅网关单，普通单为空）
+    private String containerStatus;
     /// 退款状态
     private String refundStatus;
     /// 支付渠道（微信/支付宝/银联）
     private String provider;
+    /// 创建时间
+    private String createTime;
     /// 支付时间
     private String payTime;
     /// 关闭时间
@@ -51,6 +63,8 @@ public class PayOrderResult {
     private String buyerId;
     /// 商户扩展参数（原样返回）
     private String attach;
+    /// 网关回跳地址（仅网关单）
+    private String returnUrl;
     /// 错误信息
     private String errorMsg;
 
@@ -267,6 +281,69 @@ public class PayOrderResult {
 
     public PayOrderResult setErrorMsg(String errorMsg) {
         this.errorMsg = errorMsg;
+        return this;
+    }
+
+    public String getTradeType() {
+        return tradeType;
+    }
+
+    public PayOrderResult setTradeType(String tradeType) {
+        this.tradeType = tradeType;
+        return this;
+    }
+
+    public String getGatewayType() {
+        return gatewayType;
+    }
+
+    public PayOrderResult setGatewayType(String gatewayType) {
+        this.gatewayType = gatewayType;
+        return this;
+    }
+
+    public String getProduct() {
+        return product;
+    }
+
+    public PayOrderResult setProduct(String product) {
+        this.product = product;
+        return this;
+    }
+
+    public String getFundStatus() {
+        return fundStatus;
+    }
+
+    public PayOrderResult setFundStatus(String fundStatus) {
+        this.fundStatus = fundStatus;
+        return this;
+    }
+
+    public String getContainerStatus() {
+        return containerStatus;
+    }
+
+    public PayOrderResult setContainerStatus(String containerStatus) {
+        this.containerStatus = containerStatus;
+        return this;
+    }
+
+    public String getCreateTime() {
+        return createTime;
+    }
+
+    public PayOrderResult setCreateTime(String createTime) {
+        this.createTime = createTime;
+        return this;
+    }
+
+    public String getReturnUrl() {
+        return returnUrl;
+    }
+
+    public PayOrderResult setReturnUrl(String returnUrl) {
+        this.returnUrl = returnUrl;
         return this;
     }
 }

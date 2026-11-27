@@ -19,6 +19,11 @@ public class DaxPayConfig {
     private String publicKey;
     /// 请求超时毫秒，默认 30000
     private int reqTimeout = 30000;
+    /// 是否使用旧签名口径（只签请求体，不绑定方法与路径）
+    ///
+    /// 默认 false = 新口径（方法大写 + 路径 + 请求体），与升级后的平台一致；
+    /// 仅当对接尚未升级的平台时显式置 true。响应验签与回调验签恒走旧口径，不受本开关影响。
+    private boolean legacySign = false;
 
     public String getServiceUrl() {
         return StrUtil.removeSuffix(serviceUrl, "/");
@@ -71,6 +76,15 @@ public class DaxPayConfig {
 
     public DaxPayConfig setReqTimeout(int reqTimeout) {
         this.reqTimeout = reqTimeout;
+        return this;
+    }
+
+    public boolean isLegacySign() {
+        return legacySign;
+    }
+
+    public DaxPayConfig setLegacySign(boolean legacySign) {
+        this.legacySign = legacySign;
         return this;
     }
 }

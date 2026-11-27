@@ -4,9 +4,11 @@ package cn.daxpay.open.sdk.param;
 ///
 /// 对照契约 6.11 节。主动向通道拉取支付单最新状态并回写本地（用于回调丢失的兜底补偿）。
 /// orderNo / bizOrderNo / outOrderNo 至少传一个。
+/// orderNo 兼容「资金交易号(tradeNo，PAY… 优先)」与「平台业务单号(orderNo，ORD…)」，普通单与网关单均可同步；
+/// 网关单未支付时返回「订单未开始支付」。
 public class PaySyncParam {
 
-    /// 平台业务单号
+    /// 平台单号（资金交易号优先，兼容平台业务单号）
     private String orderNo;
     /// 商户订单号
     private String bizOrderNo;

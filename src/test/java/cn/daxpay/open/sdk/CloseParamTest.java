@@ -8,9 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// # 关单参数序列化
 ///
-/// 锁定 `useCancel` 恒定序列化且默认 false：平台按「反序列化 → 重新序列化」构造待签串，
-/// 后端该字段为非包装 boolean，未传时会被反序列化为 false 并进入待签串，
-/// 因此 SDK 必须默认携带该字段，否则两边待签串错位导致验签失败。
+/// 锁定 `useCancel` 恒定序列化且默认 false：平台按「反序列化 → 重新序列化」构造待签串。
+/// 后端已改为包装 Boolean（null 时该字段不参与待签串，兼容旧版非包装实现）；
+/// SDK 恒定传 false，服务端两代实现均可通过，不传会导致两边待签串错位。
 class CloseParamTest {
 
     @Test

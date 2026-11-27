@@ -61,6 +61,8 @@ public class PayParam {
     private List<GoodsDetail> goodsDetail;
     /// 终端信息（线下 POS/收银台场景）
     private TerminalInfo terminal;
+    /// 订单来源标识（可选）
+    private String source;
     /// 是否为分账订单（分账链路前置条件：下单未声明则通道拒绝后续分账）
     private Boolean allocation;
 
@@ -250,6 +252,15 @@ public class PayParam {
 
     public PayParam setTerminal(TerminalInfo terminal) {
         this.terminal = terminal;
+        return this;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public PayParam setSource(String source) {
+        this.source = source;
         return this;
     }
 

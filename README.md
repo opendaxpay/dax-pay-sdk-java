@@ -1,20 +1,55 @@
 # DaxPay Open SDK for Java
 
-DaxPay 开放支付平台 Java SDK，封装支付/退款/转账/分账/查询/同步/网关共 15 个开放接口与回调验签。
+DaxPay 开放支付平台 Java SDK，封装支付/退款/转账/分账/查询/同步/网关预下单共 14 个开放接口与回调验签。
 
-> **适配 DaxPay Open ≥ 1.0** · **Java 8+** · Apache-2.0
+> **适配 DaxPay Open ≥ 1.0（unipay 统一路径版本）** · **Java 8+** · Apache-2.0
 
 ## 功能
 
 - RSA 双向签名（SHA256withRSA），自动签名请求 / 验签响应与回调
+- **请求签名默认新口径**：待签串 = `HTTP方法大写 + "\n" + 实际请求路径 + "\n" + 原待签串`；
+  响应与回调验签仍按旧口径（平台响应签名只覆盖响应体）。对接未升级平台时可 `setLegacySign(true)` 退回旧口径
 - 走 JSON 签名路径，与开源版后端 `reqTime`（北京时间字面量）契约对齐
-- 开放接口全覆盖（15 个）：
+- 开放接口全覆盖（14 个）：
   - **支付**：`pay` / `close` / `queryPayOrder` / `syncPayOrder`
   - **退款**：`refund` / `queryRefundOrder` / `syncRefundOrder`
   - **转账**：`transfer` / `queryTransferOrder` / `syncTransferOrder`
   - **分账**：`alloc` / `queryAllocOrder` / `syncAllocOrder`
-  - **网关**：`gatewayPrePay` / `gatewayQuery`
+  - **网关**：`gatewayPrePay`（网关单查询走 `queryPayOrder`，出参 `tradeType=gateway`）
 - 异步回调验签 `verifyNotice(rawBody)`；部署自检探针 `ping()`
+
+## 升级说明（unipay 统一路径）
+
+**旧路径已从平台删除，升级本 SDK 后须同步升级平台，或按新路径改网关放行/自建路由。**
+
+| 旧路径（已删除） | 新路径 |
+|---|---|
+| `POST /unipay/close` | `POST /unipay/pay/close` |
+| `POST /unipay/query/pay-order` | `POST /unipay/pay/query` |
+| `POST /unipay/query/refund-order` | `POST /unipay/refund/query` |
+| `POST /unipay/sync/order/pay` | `POST /unipay/pay/sync` |
+| `POST /unipay/sync/order/refund` | `POST /unipay/refund/sync` |
+| `POST /unipay/gateway/pre-pay` | `POST /unipay/pay/pre` |
+| `POST /unipay/query/transfer-order` | `POST /unipay/transfer/query` |
+| `POST /unipay/sync/order/transfer` | `POST /unipay/transfer/sync` |
+| `POST /unipay/gateway/query` | **已删除**，改走 `queryPayOrder`（出参 `tradeType=gateway`） |
+| 关单 `useCancel` 字段 | 恒传 `false`（后端已改包装 Boolean，两代服务端均兼容） |
+
+分账路径（`/unipay/alloc`、`/unipay/query/alloc-order`、`/unipay/sync/order/alloc`）不变。
+
+最小迁移：
+
+1. 走 SDK 方法（`close` / `queryPayOrder` / `syncPayOrder` / `queryRefundOrder` / `syncRefundOrder` /
+   `queryTransferOrder` / `syncTransferOrder` / `gatewayPrePay`）的调用方无需改代码，路径已内置；
+   自行拼 HTTP 请求的须按上表改路径。
+2. `CloseParam.useCancel` 恒传 `false` 并恒定序列化，无需显式设置（后端已改包装 `Boolean`，SDK 恒定传
+   `false` 兼容服务端两代实现；不传会因两端待签串错位导致验签失败）。
+3. 网关查单改用 `queryPayOrder`；`gatewayQuery` / `GatewayOrderQueryParam` / `GatewayOrderResult` 已删除。
+4. 请求签名自动切到新口径；仅对接未升级平台时 `config.setLegacySign(true)`。
+5. 支付查单新增可选 `PayQueryParam.outOrderNo`（与 `orderNo`/`bizOrderNo` 三选一或组合，查不到 10405、
+   多命中 20044）；出参新增 `fundStatus` / `tradeType` / `gatewayType` / `product` / `containerStatus` /
+   `createTime` / `returnUrl` 等字段，`status` 统一为 `wait/progress/success/fail/close/cancel/timeout`
+   （原资金态见 `fundStatus`，容器态见 `containerStatus`）。
 
 ## 安装（源码引入）
 
@@ -65,6 +100,7 @@ PayParam direct = new PayParam()
         .setCapability("wechat_qr");
 client.pay(direct);
 // 客户端 IP 可选：setClientIp("203.0.113.9")，为空时平台取请求来源 IP（通常是商户服务器 IP）
+// 订单来源标识可选：setSource("mch_api")
 
 // 关闭 / 退款 / 查询：client.close(param) / client.refund(param)
 //                          / client.queryPayOrder(param) / client.queryRefundOrder(param)
@@ -120,7 +156,7 @@ DaxResult<GatewayPrePayResult> gwResult = client.gatewayPrePay(gateway);
 mvn compile exec:java -Dexec.mainClass=cn.daxpay.open.sdk.demo.DemoServer
 ```
 
-浏览器打开 <http://127.0.0.1:9799>，页面为**三栏布局**：左侧接口导航（5 个业务域 / 15 个接口）、
+浏览器打开 <http://127.0.0.1:9799>，页面为**三栏布局**：左侧接口导航（5 个业务域 / 14 个接口）、
 中间表单与结果、右侧**随表单实时生成的 SDK 调用代码**（可直接复制到项目里用）。
 
 点击右上角 **「连接配置」** 打开弹窗填写参数，保存即生效：
@@ -145,7 +181,7 @@ mvn compile exec:java -Dexec.mainClass=cn.daxpay.open.sdk.demo.DemoServer
 
 ### 2. 使用
 
-- 左侧导航切换 **15 个开放接口**（支付 / 退款 / 转账 / 分账 / 网关五族），
+- 左侧导航切换 **14 个开放接口**（支付 / 退款 / 转账 / 分账 / 网关五族），
   每个接口的表单都带必填校验与类型校验，嵌套结构（商品明细 / 终端信息 / 转账报备 / 分账接收方）
   用可增删的行编辑器填写
 - 结果区回显「SDK 签名后的完整请求体 + 平台原始响应 + 响应验签结果 + 耗时」，

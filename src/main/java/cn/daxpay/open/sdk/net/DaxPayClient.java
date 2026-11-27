@@ -4,7 +4,6 @@ import cn.daxpay.open.sdk.param.AllocParam;
 import cn.daxpay.open.sdk.param.AllocQueryParam;
 import cn.daxpay.open.sdk.param.AllocSyncParam;
 import cn.daxpay.open.sdk.param.CloseParam;
-import cn.daxpay.open.sdk.param.GatewayOrderQueryParam;
 import cn.daxpay.open.sdk.param.GatewayPrePayParam;
 import cn.daxpay.open.sdk.param.PayParam;
 import cn.daxpay.open.sdk.param.PayQueryParam;
@@ -20,7 +19,6 @@ import cn.daxpay.open.sdk.response.DaxResult;
 import cn.daxpay.open.sdk.result.AllocOrderResult;
 import cn.daxpay.open.sdk.result.AllocResult;
 import cn.daxpay.open.sdk.result.AllocSyncResult;
-import cn.daxpay.open.sdk.result.GatewayOrderResult;
 import cn.daxpay.open.sdk.result.GatewayPrePayResult;
 import cn.daxpay.open.sdk.result.NormalPayResult;
 import cn.daxpay.open.sdk.result.PayOrderResult;
@@ -91,8 +89,12 @@ public class DaxPayClient {
         json.putIfAbsent("nonceStr", UUID.randomUUID().toString().replace("-", ""));
 
         // 走 JSON 签名路径：对序列化后的 JSON 签名 → 注入 sign → 重新序列化发送
+        // 默认新口径：待签串绑定方法与路径（平台过渡期双轨兼容）；路径取本方法拼接的 path，
+        // 与服务端 getRequestURI 去 contextPath 后一致。legacySign=true 时退回旧口径。
         String jsonForSign = json.toString();
-        String sign = PaySignUtil.sign(jsonForSign, config.getPrivateKey());
+        String sign = config.isLegacySign()
+                ? PaySignUtil.sign(jsonForSign, config.getPrivateKey())
+                : PaySignUtil.sign(jsonForSign, config.getPrivateKey(), "POST", path);
         json.put("sign", sign);
         String body = json.toString();
         if (Objects.nonNull(observer)) {
@@ -168,9 +170,9 @@ public class DaxPayClient {
         return execute("/unipay/pay", param, NormalPayResult.class);
     }
 
-    /// 关闭/撤销订单便捷方法 — POST /unipay/close（响应 data 为 null，凭 code==0 判断成功）
+    /// 关闭/撤销订单便捷方法 — POST /unipay/pay/close（响应 data 为 null，凭 code==0 判断成功）
     public DaxResult<Void> close(CloseParam param) {
-        return execute("/unipay/close", param, Void.class);
+        return execute("/unipay/pay/close", param, Void.class);
     }
 
     /// 退款便捷方法 — POST /unipay/refund
@@ -178,14 +180,14 @@ public class DaxPayClient {
         return execute("/unipay/refund", param, RefundResult.class);
     }
 
-    /// 查询支付订单便捷方法 — POST /unipay/query/pay-order
+    /// 查询支付订单便捷方法 — POST /unipay/pay/query（普通单与网关单同接口，出参 tradeType 区分）
     public DaxResult<PayOrderResult> queryPayOrder(PayQueryParam param) {
-        return execute("/unipay/query/pay-order", param, PayOrderResult.class);
+        return execute("/unipay/pay/query", param, PayOrderResult.class);
     }
 
-    /// 查询退款订单便捷方法 — POST /unipay/query/refund-order
+    /// 查询退款订单便捷方法 — POST /unipay/refund/query
     public DaxResult<RefundOrderResult> queryRefundOrder(RefundQueryParam param) {
-        return execute("/unipay/query/refund-order", param, RefundOrderResult.class);
+        return execute("/unipay/refund/query", param, RefundOrderResult.class);
     }
 
     /// 转账便捷方法 — POST /unipay/transfer（通道直连转账，幂等维度：通道+商户转账号+商户号）
@@ -203,19 +205,19 @@ public class DaxPayClient {
         return execute("/unipay/query/alloc-order", param, AllocOrderResult.class);
     }
 
-    /// 查询转账订单便捷方法 — POST /unipay/query/transfer-order（仅查本地单，不调通道）
+    /// 查询转账订单便捷方法 — POST /unipay/transfer/query（仅查本地单，不调通道）
     public DaxResult<TransferOrderResult> queryTransferOrder(TransferQueryParam param) {
-        return execute("/unipay/query/transfer-order", param, TransferOrderResult.class);
+        return execute("/unipay/transfer/query", param, TransferOrderResult.class);
     }
 
-    /// 支付订单同步 — POST /unipay/sync/order/pay（主动拉通道最新状态并回写本地，回调丢失的兜底补偿）
+    /// 支付订单同步 — POST /unipay/pay/sync（主动拉通道最新状态并回写本地，回调丢失的兜底补偿）
     public DaxResult<PaySyncResult> syncPayOrder(PaySyncParam param) {
-        return execute("/unipay/sync/order/pay", param, PaySyncResult.class);
+        return execute("/unipay/pay/sync", param, PaySyncResult.class);
     }
 
-    /// 退款订单同步 — POST /unipay/sync/order/refund
+    /// 退款订单同步 — POST /unipay/refund/sync
     public DaxResult<RefundSyncResult> syncRefundOrder(RefundSyncParam param) {
-        return execute("/unipay/sync/order/refund", param, RefundSyncResult.class);
+        return execute("/unipay/refund/sync", param, RefundSyncResult.class);
     }
 
     /// 分账订单同步 — POST /unipay/sync/order/alloc
@@ -223,19 +225,14 @@ public class DaxPayClient {
         return execute("/unipay/sync/order/alloc", param, AllocSyncResult.class);
     }
 
-    /// 转账订单同步 — POST /unipay/sync/order/transfer
+    /// 转账订单同步 — POST /unipay/transfer/sync
     public DaxResult<TransferSyncResult> syncTransferOrder(TransferSyncParam param) {
-        return execute("/unipay/sync/order/transfer", param, TransferSyncResult.class);
+        return execute("/unipay/transfer/sync", param, TransferSyncResult.class);
     }
 
-    /// 网关预下单 — POST /unipay/gateway/pre-pay（返回收银台跳转地址 h5Url/miniUrl）
+    /// 网关预下单 — POST /unipay/pay/pre（返回收银台跳转地址 h5Url/miniUrl）
     public DaxResult<GatewayPrePayResult> gatewayPrePay(GatewayPrePayParam param) {
-        return execute("/unipay/gateway/pre-pay", param, GatewayPrePayResult.class);
-    }
-
-    /// 网关订单查询 — POST /unipay/gateway/query
-    public DaxResult<GatewayOrderResult> gatewayQuery(GatewayOrderQueryParam param) {
-        return execute("/unipay/gateway/query", param, GatewayOrderResult.class);
+        return execute("/unipay/pay/pre", param, GatewayPrePayResult.class);
     }
 
     /// 签名自检探针 — POST /unipay/ping（走完整验签链路，一键判定商户号/应用/私钥/签名串是否可用）

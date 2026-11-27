@@ -7,7 +7,6 @@ import cn.daxpay.open.sdk.param.AllocParam;
 import cn.daxpay.open.sdk.param.AllocQueryParam;
 import cn.daxpay.open.sdk.param.AllocSyncParam;
 import cn.daxpay.open.sdk.param.CloseParam;
-import cn.daxpay.open.sdk.param.GatewayOrderQueryParam;
 import cn.daxpay.open.sdk.param.GatewayPrePayParam;
 import cn.daxpay.open.sdk.param.PayParam;
 import cn.daxpay.open.sdk.param.PayQueryParam;
@@ -58,7 +57,7 @@ import java.util.function.BiConsumer;
 /// - `POST /demo/signed-ping` 签名链路自检：服务端代调 `POST /unipay/ping` 签名探针（「测试连接」第二段，
 ///   判定当前配置的商户号/应用/商户私钥是否正确、能否发起真实调用）
 /// - `POST /demo/{action}` 调 SDK 发起真实请求，回显「签名后请求体 + 平台原始响应 + 响应验签结果」；
-///   支持全部 15 个开放接口，action 取值见 [DemoServer#ACTIONS]
+///   支持全部 14 个开放接口，action 取值见 [DemoServer#ACTIONS]
 /// - `POST /callback/{pay|refund|alloc|transfer}`（及通用 `/callback`）接收平台异步通知，用平台公钥验签后暂存
 /// - `GET /demo/callbacks` 回调记录（页面轮询）；`POST /demo/callbacks/clear` 清空
 ///
@@ -77,7 +76,7 @@ public class DemoServer {
 
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    /// action → SDK 调用映射表（15 个业务接口 + 签名自检探针），新增接口只需在此登记一行
+    /// action → SDK 调用映射表（14 个业务接口 + 签名自检探针），新增接口只需在此登记一行
     private static final Map<String, BiConsumer<DaxPayClient, JSONObject>> ACTIONS = new LinkedHashMap<>();
 
     static {
@@ -98,9 +97,8 @@ public class DemoServer {
         ACTIONS.put("alloc", (client, p) -> client.alloc(p.toBean(AllocParam.class)));
         ACTIONS.put("query-alloc-order", (client, p) -> client.queryAllocOrder(p.toBean(AllocQueryParam.class)));
         ACTIONS.put("sync-alloc-order", (client, p) -> client.syncAllocOrder(p.toBean(AllocSyncParam.class)));
-        // 网关族
+        // 网关族（网关单查询走 query-pay-order，出参 tradeType=gateway）
         ACTIONS.put("gateway-pre-pay", (client, p) -> client.gatewayPrePay(p.toBean(GatewayPrePayParam.class)));
-        ACTIONS.put("gateway-query", (client, p) -> client.gatewayQuery(p.toBean(GatewayOrderQueryParam.class)));
         // 自检族：探针非 0 码在此转成异常，与其它接口的失败回显行为一致（完整诊断走 /demo/signed-ping）
         ACTIONS.put("signed-ping", (client, p) -> {
             DaxResult<PingResult> r = client.signedPing(p.toBean(PingParam.class));
