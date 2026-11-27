@@ -54,6 +54,18 @@ PayParam param = new PayParam()
         .setNotifyUrl("https://example.com/notify");
 DaxResult<NormalPayResult> result = client.pay(param);
 
+// 路由两种方式（互斥）：
+// 1) 跟随通道路由（上面示例）：method 必填，product/channelMchNo/capability 由路由策略回填
+// 2) 直接指定通道商户：channelMchNo + capability 必填，method 可空（平台按通道商户+能力反推）
+PayParam direct = new PayParam()
+        .setBizOrderNo("PAY20250805002")
+        .setTitle("测试商品")
+        .setAmount(100L)
+        .setChannelMchNo("C200000001")
+        .setCapability("wechat_qr");
+client.pay(direct);
+// 客户端 IP 可选：setClientIp("203.0.113.9")，为空时平台取请求来源 IP（通常是商户服务器 IP）
+
 // 关闭 / 退款 / 查询：client.close(param) / client.refund(param)
 //                          / client.queryPayOrder(param) / client.queryRefundOrder(param)
 

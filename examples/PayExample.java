@@ -36,6 +36,9 @@ public class PayExample {
                 .setAmount(100L) // 分
                 .setMethod("wechat_qr")
                 .setNotifyUrl("https://example.com/notify");
+        // 路由两种方式（互斥）：上面是跟随通道路由（method 必填，product/channelMchNo/capability 由路由回填）；
+        // 直接指定通道商户改为 setChannelMchNo("C200000001") + setCapability("wechat_qr")，method 可空；
+        // 客户端 IP 可选：setClientIp("203.0.113.9")，为空时平台取请求来源 IP
 
         DaxResult<NormalPayResult> result = client.pay(param);
         NormalPayResult data = result.getData();

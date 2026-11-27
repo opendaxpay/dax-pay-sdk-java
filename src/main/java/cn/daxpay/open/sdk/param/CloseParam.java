@@ -10,7 +10,11 @@ public class CloseParam {
     /// 商户订单号
     private String bizOrderNo;
     /// 是否使用撤销方式（部分通道支持，不支持则忽略）
-    private Boolean useCancel;
+    ///
+    /// 显式默认 false：平台验签是「反序列化 → 重新序列化 → 构造签名串」，
+    /// 且后端该字段为非包装 boolean，未传时会被反序列化为 false 并进入待签串；
+    /// SDK 不传会导致两边待签串错位，故请求中恒定携带该字段。
+    private Boolean useCancel = false;
 
     public String getOrderNo() {
         return orderNo;

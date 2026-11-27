@@ -32,6 +32,10 @@ public class GatewayPrePayParam {
     private String expiredTime;
     /// 门店编号
     private String storeNo;
+    /// 客户端 IP（可选）
+    ///
+    /// 风控与通道 location_info 等场景使用；为空时平台取请求来源 IP
+    private String clientIp;
     /// 订单商品明细（用于单品营销/电子发票）
     private List<GoodsDetail> goodsDetail;
     /// 是否为分账订单（分账链路前置条件）
@@ -142,6 +146,15 @@ public class GatewayPrePayParam {
 
     public GatewayPrePayParam setStoreNo(String storeNo) {
         this.storeNo = storeNo;
+        return this;
+    }
+
+    public String getClientIp() {
+        return clientIp;
+    }
+
+    public GatewayPrePayParam setClientIp(String clientIp) {
+        this.clientIp = clientIp;
         return this;
     }
 

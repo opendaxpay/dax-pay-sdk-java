@@ -161,6 +161,10 @@ public class DaxPayClient {
 
     /// 支付下单便捷方法 — POST /unipay/pay
     public DaxResult<NormalPayResult> pay(PayParam param) {
+        // 直接指定通道商户：能力是路由必填输入（与平台 PayRouteService#resolveDirect 同口径）
+        if (StrUtil.isNotBlank(param.getChannelMchNo()) && StrUtil.isBlank(param.getCapability())) {
+            throw new RuntimeException("直接指定通道商户号(channelMchNo)时支付能力(capability)必填");
+        }
         return execute("/unipay/pay", param, NormalPayResult.class);
     }
 
