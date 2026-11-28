@@ -16,28 +16,49 @@
   header .conn b { color: #409eff; font-weight: 600; }
   header .spacer { margin-left: auto; }
 
-  /* 三栏布局：接口导航 / 表单与结果 / 代码预览（右栏宽度由拖拽写入 --code-w） */
-  :root { --code-w: 400px; }
-  .layout { display: grid; grid-template-columns: 172px minmax(0, 1fr) var(--code-w); gap: 14px; align-items: start; }
+  /* 两栏布局：接口导航 / 表单与结果；代码预览默认浮在右侧不占布局宽度，「固定」后才加第三列 */
+  :root { --code-w: 420px; }
+  .layout { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 14px; align-items: start; }
+  body.panel-pinned .layout { grid-template-columns: 172px minmax(0, 1fr) var(--code-w); }
+  body.panel-hidden .layout { grid-template-columns: 172px minmax(0, 1fr); }
   /* 代码栏左边缘的分隔条：拖动调宽，双击复位 */
   .gutter { position: absolute; left: -13px; top: 0; bottom: 0; width: 12px; cursor: col-resize;
     display: flex; justify-content: center; touch-action: none; }
   .gutter::before { content: ''; width: 2px; background: #e4e7ed; border-radius: 1px; transition: background .15s; }
   .gutter:hover::before, .gutter.dragging::before { background: #409eff; }
   body.resizing { cursor: col-resize; user-select: none; }
-  @media (max-width: 1360px) {
-    .layout { grid-template-columns: 172px minmax(0, 1fr); }
-    .code-card { grid-column: 1 / -1; }
-    .gutter { display: none; }
-  }
-  @media (max-width: 860px) {
-    .layout { grid-template-columns: 1fr; }
-    .nav-card, .code-card { position: static !important; max-height: none !important; }
-  }
+  /* 收起后的恢复胶囊（右下角） */
+  .code-restore { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: none;
+    align-items: center; gap: 6px; border: 1px solid #dcdfe6; background: #fff; color: #409eff;
+    border-radius: 20px; padding: 8px 14px; font-size: 12px; font-family: inherit; cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0,0,0,.14); }
+  .code-restore.show { display: inline-flex; }
+  .code-restore:hover { border-color: #409eff; background: #ecf5ff; }
 
   .card { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.05); padding: 14px 16px; margin-bottom: 14px; }
   .nav-card { position: sticky; top: 18px; padding: 10px 8px; max-height: calc(100vh - 40px); overflow: auto; }
-  .code-card { position: sticky; top: 18px; padding: 12px 14px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
+  .code-card { position: fixed; top: 76px; right: 18px; bottom: 18px; z-index: 40; width: var(--code-w);
+    padding: 12px 14px; max-height: none; display: flex; flex-direction: column;
+    container-type: inline-size; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+  /* 「固定」：回到三栏并排，恢复普通卡片阴影 */
+  body.panel-pinned .code-card { position: sticky; top: 18px; right: auto; bottom: auto; z-index: auto;
+    max-height: calc(100vh - 40px); box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+  body.panel-hidden .code-card { display: none; }
+  /* 浮层展开：中间栏内容让出面板宽度，避免字段落在面板下面（卡片本身仍铺满，面板浮在空白上） */
+  body.panel-float .main-col > .card > * { max-width: calc(100% - var(--code-w) - 14px); }
+  /* 窄屏：浮层会盖满表单，退化为底部抽屉（忽略「固定」） */
+  @media (max-width: 1360px) {
+    .code-card { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; height: 46vh; border-radius: 10px; }
+    body.panel-pinned .layout { grid-template-columns: 172px minmax(0, 1fr); }
+    body.panel-pinned .code-card { position: fixed; top: auto; right: 10px; bottom: 10px;
+      max-height: none; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+    body.panel-float .main-col > .card > * { max-width: none; }
+    .gutter, #codePin { display: none; }
+  }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .nav-card { position: static !important; max-height: none !important; }
+  }
 
   /* 接口导航 */
   .nav-group { margin-bottom: 10px; }
@@ -56,8 +77,16 @@
 
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px 16px; }
   .field.full { grid-column: 1 / -1; }
-  .field label { display: block; font-size: 12px; color: #909399; margin-bottom: 4px; }
+  /* label 行用 flex：左侧字段名，右侧可挂「格式化 / +30 分钟」等小工具按钮 */
+  .field label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #909399; margin-bottom: 4px; min-height: 18px; }
   .field label .req { color: #f56c6c; margin-left: 2px; }
+  .field label .field-tools { margin-left: auto; display: flex; gap: 6px; }
+  .link-btn { background: none; border: none; color: #409eff; font-size: 11px; cursor: pointer; font-family: inherit; padding: 0 2px; }
+  .link-btn:hover { text-decoration: underline; }
+  /* 单号「生成」按钮：比正文轻、比链接按钮显眼，避免每次手工改单号 */
+  .mini-btn { border: 1px solid #c6e2ff; background: #ecf5ff; color: #409eff; font-size: 11px;
+    line-height: 16px; padding: 0 7px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+  .mini-btn:hover { border-color: #409eff; background: #d9ecff; }
   .field input, .field textarea, .field select {
     width: 100%; padding: 7px 10px; border: 1px solid #dcdfe6; border-radius: 5px; font-size: 13px;
     font-family: inherit; outline: none; background: #fff;
@@ -65,6 +94,46 @@
   .field input:focus, .field textarea:focus, .field select:focus { border-color: #409eff; }
   .field textarea { height: 54px; resize: vertical; font-family: Consolas, monospace; }
   .field .hint { font-size: 11px; color: #c0c4cc; margin-top: 3px; }
+  /* 自定义下拉（支付方式/支付能力/网关类型）：点击即展开全部候选（不必先清空），
+     候选显示「中文名 + 编码」双列，可搜索过滤、可键盘选择、右侧 × 一键清空 */
+  .combo { position: relative; }
+  .combo .combo-input { padding-right: 52px; }
+  .combo-toggle, .combo-clear { position: absolute; top: 50%; transform: translateY(-50%); background: none;
+    border: none; cursor: pointer; color: #909399; font-family: inherit; line-height: 1; padding: 4px 5px; }
+  .combo-toggle { right: 4px; font-size: 12px; }
+  .combo-toggle:hover { color: #409eff; }
+  .combo-clear { right: 26px; font-size: 14px; display: none; }
+  .combo-clear:hover { color: #f56c6c; }
+  .combo.has-value .combo-clear { display: block; }
+  .combo-panel { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 45; background: #fff;
+    border: 1px solid #dcdfe6; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.12);
+    max-height: 264px; overflow: auto; padding: 2px 0 4px; }
+  .combo-group { font-size: 11px; color: #a8abb2; padding: 6px 10px 2px; letter-spacing: .5px; }
+  .combo-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 13px;
+    color: #606266; cursor: pointer; }
+  .combo-item:hover, .combo-item.active { background: #f5f7fa; }
+  .combo-item.selected { color: #409eff; font-weight: 600; background: #ecf5ff; }
+  .combo-item .code { margin-left: auto; font-size: 11px; color: #a8abb2; font-family: Consolas, monospace; }
+  .combo-empty { padding: 10px 12px; font-size: 12px; color: #a8abb2; line-height: 1.6; }
+  /* 行内列表的下拉（如分账接收方类型）：固定枚举用原生 select，选完仍可重新展开切换 */
+  .row-item select { padding: 6px 8px; font-size: 12px; border: 1px solid #dcdfe6; border-radius: 4px;
+    outline: none; background: #fff; font-family: inherit; min-width: 0; }
+  .row-item select:focus { border-color: #409eff; }
+  /* 校验失败：出错字段整格描红，并允许点击 banner 定位 */
+  .field.field-error > input, .field.field-error > textarea, .field.field-error > select,
+  .field.field-error .rows, .field.field-error .obj-grid { border-color: #f56c6c; }
+  .field.field-error > label { color: #f56c6c; }
+  /* 支付方式联动：本方式用不到的场景字段弱化，需要填的加徽标 */
+  .field.field-dim > label, .field.field-dim > input, .field.field-dim > .hint { opacity: .45; }
+  .need-badge { font-size: 10px; color: #409eff; background: #ecf5ff; border-radius: 3px; padding: 1px 5px; white-space: nowrap; }
+  /* 表单分组小节（<details> 可折叠；「扩展」「结构化」组默认收起） */
+  .field-group { margin-top: 10px; border-top: 1px dashed #ebeef5; }
+  .field-group:first-child { border-top: none; margin-top: 0; }
+  .field-group > summary { cursor: pointer; font-size: 12px; color: #909399; padding: 8px 0 6px;
+    user-select: none; letter-spacing: .5px; }
+  .field-group > summary::-webkit-details-marker { color: #c0c4cc; }
+  .field-group > summary .g-count { color: #a8abb2; letter-spacing: 0; }
+  .field-group > .grid { margin-top: 2px; }
   .actions { margin-top: 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .btn-send { background: #409eff; color: #fff; border: none; border-radius: 5px; padding: 8px 26px; font-size: 14px; cursor: pointer; }
   .btn-send:hover { background: #66b1ff; }
@@ -79,12 +148,26 @@
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) 56px; }
   .row-item input { padding: 6px 8px; font-size: 12px; border: 1px solid #dcdfe6; border-radius: 4px; outline: none; }
   .row-item input:focus { border-color: #409eff; }
+  /* 多行列头：与 row-item 同 grid 模板，保证列对齐 */
+  .rows-head { font-size: 11px; color: #a8abb2; margin-bottom: 2px; }
+  .rows-head span { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row-del { background: none; border: 1px solid #fbc4c4; color: #f56c6c; border-radius: 4px;
     padding: 5px 0; font-size: 12px; cursor: pointer; font-family: inherit; }
   .row-del:hover { background: #fef0f0; }
   .obj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
   .obj-grid input { padding: 6px 8px; font-size: 12px; border: 1px solid #dcdfe6; border-radius: 4px; outline: none; }
   .obj-grid input:focus { border-color: #409eff; }
+  /* 布尔三态：不传 / 是 / 否（替代占整格的下拉，视觉更轻） */
+  .tri-radio { display: flex; gap: 6px; }
+  .tri-opt { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #606266;
+    padding: 6px 12px; border: 1px solid #dcdfe6; border-radius: 5px; cursor: pointer; background: #fff; user-select: none; }
+  .tri-opt input { display: none; width: auto; padding: 0; border: none; }
+  .tri-opt:has(input:checked) { border-color: #409eff; color: #409eff; background: #ecf5ff; }
+  /* 支付模式切换（仅支付下单）：两种互斥路由方式；切换只显隐字段，已填值保留 */
+  .mode-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+    padding: 8px 10px; background: #f8fafc; border: 1px solid #ebeef5; border-radius: 6px; }
+  .mode-bar .mode-label { font-size: 12px; color: #909399; }
+  .mode-bar .mode-desc { font-size: 11px; color: #a8abb2; flex: 1 1 260px; min-width: 0; }
 
   /* 结果区 */
   .status { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; min-height: 20px; }
@@ -94,16 +177,33 @@
   .tag.neutral { background: #f4f4f5; color: #909399; }
   .paybody { background: #fdf6ec; border: 1px dashed #e6a23c; color: #b88230; border-radius: 5px;
     padding: 8px 12px; font-size: 12px; word-break: break-all; margin-bottom: 12px; }
+  /* 单号条：结果里的单号抽成一排可点击复制的 chip */
+  .no-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .no-bar .no-title { font-size: 11px; color: #a8abb2; }
+  .no-chip { font-size: 11px; color: #409eff; background: #ecf5ff; border: 1px solid #d9ecff;
+    border-radius: 4px; padding: 3px 8px; cursor: pointer; font-family: Consolas, monospace; }
+  .no-chip:hover { background: #d9ecff; }
+  /* 继续调试：按接口把结果单号带到下游表单 */
+  .next-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+    background: #f8fafc; border: 1px solid #ebeef5; border-radius: 6px; padding: 8px 10px; }
+  .next-bar .next-title { font-size: 11px; color: #909399; }
   pre { background: #282c34; color: #abb2bf; border-radius: 6px; padding: 12px 14px;
     font-size: 12px; line-height: 1.6; overflow: auto; max-height: 320px; font-family: Consolas, monospace; }
   pre .k { color: #e06c75; } pre .s { color: #98c379; } pre .n { color: #d19a66; } pre .b { color: #56b6c2; }
-  .block h4 { font-size: 13px; color: #606266; margin: 12px 0 6px; }
+  .block h4 { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #606266; margin: 12px 0 6px; }
+  .block h4 .pre-copy { margin-left: auto; }
 
   /* 代码预览 */
   .code-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .code-head h3 { font-size: 14px; }
+  /* 标题与「复制」按钮不参与压缩换行:窄面板时由 .sub 说明文字弹性让位,避免按钮被挤成竖排 */
+  .code-head h3 { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .code-head .sub { font-size: 11px; color: #a8abb2; }
-  .code-head .spacer { margin-left: auto; }
+  .code-head .spacer { margin-left: auto; white-space: nowrap; flex-shrink: 0; }
+  /* 头部按钮不换行；面板窄时副标题让位，避免按钮被挤成竖排 */
+  .code-head button { white-space: nowrap; flex-shrink: 0; }
+  @container (max-width: 400px) {
+    .code-head .sub { display: none; }
+  }
   #codePre { flex: 1; max-height: none; min-height: 200px; overflow: auto;
     white-space: pre-wrap; overflow-wrap: anywhere; }
   #codePre .c { color: #7f848e; font-style: italic; }
@@ -122,6 +222,7 @@
   .cb-item pre { margin-top: 8px; max-height: 240px; }
   .empty { color: #c0c4cc; text-align: center; padding: 18px 0; font-size: 13px; }
   .err-banner { background: #fef0f0; color: #f56c6c; border-radius: 6px; padding: 8px 12px; font-size: 13px; margin-bottom: 10px; display: none; }
+  .err-banner .err-link { cursor: pointer; text-decoration: underline dotted; }
 
   /* 连接配置弹窗 */
   .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex;
@@ -134,6 +235,11 @@
   .modal-head .x:hover { color: #f56c6c; }
   .modal-body { padding: 16px 18px 4px; }
   .modal-body .sub { font-size: 12px; color: #909399; margin-bottom: 12px; }
+  .modal-body .sec-title { font-size: 12px; color: #606266; font-weight: 600; margin: 4px 0 8px;
+    padding-top: 10px; border-top: 1px dashed #ebeef5; }
+  .modal-body textarea.import-text { width: 100%; height: 240px; resize: vertical; padding: 10px 12px;
+    border: 1px solid #dcdfe6; border-radius: 5px; font-size: 12px; font-family: Consolas, monospace; outline: none; }
+  .modal-body textarea.import-text:focus { border-color: #409eff; }
   .modal-foot { display: flex; align-items: center; gap: 10px; padding: 12px 18px 16px; flex-wrap: wrap; }
   .modal-foot .spacer { margin-left: auto; }
 </style>
@@ -149,26 +255,32 @@
   <!-- 左栏：接口导航（按业务域分组） -->
   <div class="card nav-card" id="nav"></div>
 
-  <!-- 中栏：表单 + 结果 -->
-  <div>
+  <!-- 中栏：表单 + 结果（浮层展开时内容让出面板宽度，见 .panel-float 规则） -->
+  <div class="main-col">
     <div class="card">
       <div class="form-head">
         <h3 id="formTitle">支付下单</h3>
         <span class="api" id="formApi"></span>
       </div>
       <div class="err-banner" id="formErr"></div>
-      <div class="grid" id="form"></div>
+      <div id="modeBar"></div>
+      <div id="form"></div>
       <div class="actions">
         <button class="btn-send" id="sendBtn">发送请求</button>
+        <button class="btn-plain" id="resetBtn" title="清空当前表单（单号一并清空）">重置</button>
+        <button class="btn-plain" id="importBtn" title="粘贴 JSON 填入当前表单">导入 JSON</button>
+        <button class="btn-plain" id="exportBtn" title="把当前表单值复制为 JSON">导出 JSON</button>
         <span class="hint" style="color:#c0c4cc;font-size:12px">所有请求经 DaxPayClient 签名发出，同时验证 SDK 与平台接口</span>
       </div>
     </div>
 
     <div class="card" id="resultCard" style="display:none">
       <div class="status" id="statusBar"></div>
+      <div class="no-bar" id="noBar" style="display:none"></div>
+      <div class="next-bar" id="nextBar" style="display:none"></div>
       <div class="paybody" id="payBody" style="display:none"></div>
-      <div class="block"><h4>SDK 实际发出的请求（签名后）</h4><pre id="reqPre"></pre></div>
-      <div class="block"><h4>平台原始响应</h4><pre id="respPre"></pre></div>
+      <div class="block"><h4>SDK 实际发出的请求（签名后）<button class="btn-plain pre-copy" data-copy="reqPre">复制</button></h4><pre id="reqPre"></pre></div>
+      <div class="block"><h4>平台原始响应<button class="btn-plain pre-copy" data-copy="respPre">复制</button></h4><pre id="respPre"></pre></div>
     </div>
 
     <div class="card">
@@ -179,21 +291,26 @@
         </div>
         <button class="btn-plain" id="cbClear">清空</button>
       </div>
-      <div id="cbList"><div class="empty">暂无回调，发起支付/退款/转账/分账时将 notifyUrl 指向上方回调地址，平台通知会实时出现在这里</div></div>
+      <div id="cbList"><div class="empty">暂无回调，发起支付/退款/分账时将 notifyUrl 指向上方回调地址，平台通知会实时出现在这里</div></div>
     </div>
   </div>
 
-  <!-- 右栏：SDK 调用代码预览（随表单实时生成；左边缘可拖动调宽） -->
+  <!-- 代码预览：默认浮在右侧（不占布局宽度），可切「固定」三栏并排，可收起成右下角胶囊 -->
   <div class="card code-card" id="codeCard">
     <div class="gutter" id="gutter" title="拖动调整宽度，双击复位"></div>
     <div class="code-head">
       <h3>SDK 调用代码</h3>
-      <span class="sub">随表单实时生成 ｜ 拖动左边缘可调宽</span>
+      <span class="sub">随表单实时生成</span>
       <button class="btn-plain spacer" id="codeCopy">复制</button>
+      <button class="btn-plain" id="codePin" title="浮层与固定侧栏互相切换">固定</button>
+      <button class="btn-plain" id="codeFold" title="收起代码面板，右下角可恢复">收起</button>
     </div>
     <pre id="codePre"></pre>
   </div>
 </div>
+
+<!-- 代码面板收起后的恢复入口 -->
+<button type="button" class="code-restore" id="codeRestore" title="展开 SDK 调用代码">&lt;/&gt; SDK 调用代码</button>
 
 <!-- 连接配置弹窗 -->
 <div class="modal-mask" id="cfgModal" style="display:none">
@@ -228,6 +345,26 @@
           <div class="hint" id="cfgPubHint"></div>
         </div>
       </div>
+      <!-- 常用默认值：一次配好，所有接口表单自动回填（仅存本机浏览器，不提交服务端） -->
+      <div class="sec-title">常用默认值（可选，用于表单自动回填）</div>
+      <div class="grid">
+        <div class="field">
+          <label>门店编号</label>
+          <input id="cfgStoreNo" placeholder="如 S0000000000000001">
+        </div>
+        <div class="field">
+          <label>终端设备号</label>
+          <input id="cfgTerminalNo" placeholder="如 T0001">
+        </div>
+        <div class="field">
+          <label>用户 OpenId</label>
+          <input id="cfgOpenId" placeholder="微信/支付宝 jsapi 场景">
+        </div>
+        <div class="field">
+          <label>通道应用 AppId</label>
+          <input id="cfgChannelAppId" placeholder="如微信 wxAppId">
+        </div>
+      </div>
       <!-- 测试连接结果（两段式：连通探针 + 签名探针） -->
       <div id="cfgTestBox" style="display:none;margin-top:10px">
         <div class="sub" style="margin-bottom:6px">测试连接结果</div>
@@ -244,24 +381,134 @@
   </div>
 </div>
 
+<!-- 导入请求参数弹窗 -->
+<div class="modal-mask" id="importModal" style="display:none">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>导入请求参数</h3>
+      <button class="x" id="importClose" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="sub">粘贴一段 JSON（字段名与 SDK 参数一致），将整体覆盖当前表单；嵌套的列表/对象同样识别</div>
+      <textarea class="import-text" id="importText" placeholder='{"bizOrderNo": "PAY_20261125001", "title": "联调订单", "amount": 100}'></textarea>
+      <div class="hint" id="importMsg" style="font-size:12px;color:#f56c6c;min-height:18px;margin-top:6px"></div>
+    </div>
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button class="btn-plain" id="importCancel">取消</button>
+      <button class="btn-send" id="importApply">填入表单</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function () {
   'use strict';
 
   // ===== 字典（与平台枚举对齐） =====
-  // 支付方式（PayMethodEnum 常用项，可直接输入其它值）
-  var METHODS = ['wechat_qr', 'wechat_jsapi', 'wechat_mini', 'wechat_h5', 'wechat_app',
-    'wechat_barcode', 'wechat_cashier', 'alipay_qr', 'alipay_jsapi', 'alipay_pc',
-    'alipay_h5', 'alipay_app', 'alipay_barcode', 'union_qr', 'union_jsapi',
-    'union_h5', 'union_barcode'];
-  // 转账通道
-  var TRANSFER_CHANNELS = ['wechat', 'alipay', 'douyin'];
-  // 收款人账号类型（各通道取值不同，取并集）
-  var PAYEE_TYPES = ['openid', 'user_id', 'open_id', 'login_name', 'phone'];
+  // 支付方式：按渠道分组 + 官方中文名（对齐后端 PayMethodEnum）+ 本方式通常需要的场景字段（need 只做提示，不强制）
+  // 取值与后端 PayMethodEnum / SDK PayMethods 常量类逐项对齐，仍支持直接输入平台新增编码
+  var METHOD_GROUPS = [
+    { group: '聚合支付', items: [
+      { code: 'aggregate_pay_qrcode', name: '聚合扫码', need: [],
+        desc: '通道原生聚合码主扫：返回聚合二维码，由用户用微信/支付宝/云闪付扫码；不需要付款码' },
+      { code: 'auto_barcode', name: '付款码自动识别', need: ['authCode'],
+        desc: '平台虚拟方式：不指定具体渠道，按付款码前缀识别为微信/支付宝/银联付款码；仅跟随通道路由，不可指定通道商户号' }
+    ] },
+    { group: '微信', items: [
+      { code: 'wechat_cashier', name: '微信小程序收银台', need: ['openId', 'channelAppId'] },
+      { code: 'wechat_qr', name: '微信扫码', need: [] },
+      { code: 'wechat_jsapi', name: '微信JSAPI', need: ['openId', 'channelAppId'] },
+      { code: 'wechat_mini', name: '微信小程序', need: ['openId', 'channelAppId'] },
+      { code: 'wechat_h5', name: '微信H5', need: ['channelAppId'] },
+      { code: 'wechat_app', name: '微信APP', need: ['channelAppId'] },
+      { code: 'wechat_barcode', name: '微信付款码', need: ['authCode'] }
+    ] },
+    { group: '支付宝', items: [
+      { code: 'alipay_qr', name: '支付宝扫码', need: [] },
+      { code: 'alipay_jsapi', name: '支付宝JSAPI', need: ['openId'] },
+      { code: 'alipay_pc', name: '支付宝电脑', need: [] },
+      { code: 'alipay_h5', name: '支付宝H5', need: [] },
+      { code: 'alipay_app', name: '支付宝APP', need: [] },
+      { code: 'alipay_barcode', name: '支付宝付款码', need: ['authCode'] }
+    ] },
+    { group: '银联', items: [
+      { code: 'union_qr', name: '银联扫码', need: [] },
+      { code: 'union_jsapi', name: '银联JSAPI', need: ['openId'] },
+      { code: 'union_h5', name: '银联H5', need: [] },
+      { code: 'union_barcode', name: '银联付款码', need: ['authCode'] }
+    ] },
+    { group: '抖音', items: [
+      { code: 'douyin_qr', name: '抖音扫码', need: [] },
+      { code: 'douyin_jsapi', name: '抖音JSAPI', need: ['openId'] },
+      { code: 'douyin_h5', name: '抖音H5', need: [] },
+      { code: 'douyin_app', name: '抖音APP', need: [] }
+    ] },
+    { group: '其他', items: [
+      { code: 'other', name: '其他', need: [], desc: '无固定渠道归属' }
+    ] }
+  ];
+
+  // 支付能力：与后端 PayCapabilityEnum 逐项对齐（22 项，不含 other）；
+  // 平台当前该枚举与支付方式同码，故由支付方式数据派生，两侧分叉时再各自维护；
+  // auto_barcode 是平台虚拟方式，不属于渠道能力，须排除（与 other 同理）
+  var CAPABILITY_GROUPS = METHOD_GROUPS.map(function (g) {
+    return {
+      group: g.group,
+      items: g.items.filter(function (m) { return m.code !== 'other' && m.code !== 'auto_barcode'; })
+        .map(function (m) { return { code: m.code, name: m.name }; })
+    };
+  }).filter(function (g) { return g.items.length > 0; });
+
+  // 支付产品不作为下单输入：跟随路由时由路由策略回填，直接指定时由通道商户推导
+  // （后端 PayRouteService 两条路径都会覆盖 product，表单不再提供该字段）
+
+  // 网关支付类型（GatewayPayTypeEnum）
+  var GATEWAY_TYPE_GROUPS = [
+    { group: '网关支付类型', items: [
+      { code: 'cashier', name: '统一收银台' },
+      { code: 'aggregate', name: '聚合扫码' }
+    ] }
+  ];
+
+  // 支付模式（仅支付下单）：决定 channelMchNo / capability 是输入还是平台回填
+  var PAY_MODES = [
+    { code: 'route', name: '跟随通道路由',
+      desc: '按应用路由策略匹配通道商户；支付方式必填，支付产品与能力由平台回填' },
+    { code: 'direct', name: '直接指定通道商户',
+      desc: '跳过应用路由策略；通道商户与支付能力必填，支付方式不填写（平台按能力反推），产品由通道商户决定' }
+  ];
+
+  // 下拉数据源：字段元数据的 combo 键 → 分组候选
+  var COMBO_DATA = {
+    method: METHOD_GROUPS,
+    capability: CAPABILITY_GROUPS,
+    gatewayPayType: GATEWAY_TYPE_GROUPS
+  };
+
+  /// 建立「编码 → {group, name, need, desc}」索引（下拉说明行与场景字段标注使用）
+  function buildIndex(groups) {
+    var map = {};
+    groups.forEach(function (g) {
+      g.items.forEach(function (m) {
+        map[m.code] = { group: g.group, name: m.name, need: m.need, desc: m.desc };
+      });
+    });
+    return map;
+  }
+  var METHOD_BY_CODE = buildIndex(METHOD_GROUPS);
+  var CAPABILITY_BY_CODE = buildIndex(CAPABILITY_GROUPS);
+  var GATEWAY_TYPE_BY_CODE = buildIndex(GATEWAY_TYPE_GROUPS);
+  var COMBO_INDEX = {
+    method: METHOD_BY_CODE,
+    capability: CAPABILITY_BY_CODE,
+    gatewayPayType: GATEWAY_TYPE_BY_CODE
+  };
+  // 场景字段的展示名（说明文案用）
+  var FIELD_LABELS = { openId: '用户 OpenId', authCode: '付款码', channelAppId: '通道应用 AppId' };
+
   // 分账接收方类型（AllocReceiverTypeEnum）
   var RECEIVER_TYPES = ['MERCHANT_ID', 'PERSONAL_OPENID', 'PERSONAL_SUB_OPENID', 'USER_ID', 'LOGIN_NAME'];
-  // 网关支付类型（GatewayPayTypeEnum）
-  var GATEWAY_TYPES = ['cashier', 'aggregate'];
 
   // 嵌套类型定义：rows=可增删列表，obj=单个对象
   var GOODS_DETAIL = [
@@ -273,9 +520,10 @@
     { key: 'description', ph: '商品描述', type: 'String' },
     { key: 'showUrl', ph: '展示链接', type: 'String' }
   ];
+  // 门店/终端号支持「连接配置 → 常用默认值」自动回填（shared 标记）
   var TERMINAL_INFO = [
-    { key: 'terminalNo', ph: '终端设备号', type: 'String' },
-    { key: 'storeNo', ph: '门店编号', type: 'String' },
+    { key: 'terminalNo', ph: '终端设备号', type: 'String', shared: 'terminalNo' },
+    { key: 'storeNo', ph: '门店编号', type: 'String', shared: 'storeNo' },
     { key: 'operatorId', ph: '操作员号', type: 'String' },
     { key: 'deviceName', ph: '设备名称', type: 'String' },
     { key: 'deviceIp', ph: '设备IP', type: 'String' },
@@ -288,58 +536,107 @@
     { key: 'receiverName', ph: '接收方姓名', type: 'String' },
     { key: 'amount', ph: '分账金额(分)', type: 'Long', req: true, num: true }
   ];
+  // 转账通道
+  var TRANSFER_CHANNELS = ['wechat', 'alipay', 'douyin'];
+  // 收款人账号类型（各通道取值不同，取并集）
+  var PAYEE_TYPES = ['openid', 'user_id', 'open_id', 'login_name', 'phone'];
+  // 转账场景报备信息（TransferParam.ReportInfo）
   var REPORT_INFOS = [
     { key: 'infoType', ph: '报备类型', type: 'String' },
     { key: 'infoContent', ph: '报备内容', type: 'String' }
   ];
 
-  // ===== 接口定义（14 个开放接口，按业务域分组） =====
+  // ===== 接口定义（15 个开放接口含签名自检探针，按业务域分组） =====
   // 字段元数据同时驱动三件事：表单渲染 / 请求体组装 / SDK 调用代码生成
-  // api 为平台侧实际端点（演示页只展示，实际请求路径由 SDK 内部常量决定）
+  // 约定：gen 表示「由页面生成的新单号」（默认留空，字段右侧「生成」按钮显式生成）；
+  //       ref/refFields 表示「引用业务单号」（默认留空，从结果区「继续调试」或字段右侧「带入最近」显式带入）；
+  //       pair 表示成对二选一字段；scene 表示仅部分支付方式用到的场景字段。
+  //       单号类字段一律不预填、不落盘——旧单号被静默复用是误关单/误退款的常见来源
+  //       api 为平台侧实际端点（open 侧 unipay 新路径，与 SDK 内部常量一致）
+  // 字段元数据同时驱动三件事：表单渲染 / 请求体组装 / SDK 调用代码生成
+  // 约定：gen 表示「由页面生成的新单号」（默认留空，字段右侧「生成」按钮显式生成）；
+  //       ref/refFields 表示「引用业务单号」（默认留空，从结果区「继续调试」或字段右侧「带入最近」显式带入）；
+  //       pair 表示成对二选一字段；scene 表示仅部分支付方式用到的场景字段。
+  //       单号类字段一律不预填、不落盘——旧单号被静默复用是误关单/误退款的常见来源
   var INTERFACES = [
     {
       key: 'pay', group: '支付', name: '支付下单', action: '/demo/pay', api: '/unipay/pay',
       paramClass: 'PayParam', method: 'pay', resultClass: 'NormalPayResult',
+      // 支付方式字段：驱动「场景」组字段的弱化/必填提示
+      methodField: 'method',
+      // 支付模式切换（跟随通道路由 / 直接指定通道商户）：切换只显隐字段，不清空已填值
+      modeSwitch: true,
+      // 表单分组（仅影响渲染；请求组装与代码生成仍读同一份字段元数据），collapsed 组默认折叠
+      groups: [
+        { name: '基础' },
+        { name: '场景' },
+        { name: '扩展', collapsed: true },
+        { name: '结构化', collapsed: true }
+      ],
       fields: [
-        { key: 'bizOrderNo', label: '商户订单号', req: true, gen: 'PAY_' },
-        { key: 'title', label: '支付标题', req: true, def: 'DaxPay SDK 联调测试' },
-        { key: 'amount', label: '支付金额（分）', req: true, def: '100', type: 'Long', num: true, hint: '100 = 1.00 元' },
-        { key: 'method', label: '支付方式', opts: METHODS, hint: '如 wechat_qr / alipay_qr / wechat_barcode' },
+        { key: 'bizOrderNo', label: '商户订单号', req: true, gen: 'PAY_', group: '基础' },
+        { key: 'title', label: '支付标题', req: true, def: 'DaxPay SDK 联调测试', group: '基础' },
+        { key: 'amount', label: '支付金额（分）', req: true, def: '100', type: 'Long', num: true, hint: '100 = 1.00 元', group: '基础' },
+        { key: 'method', label: '支付方式', combo: 'method', req: true, reqIn: ['route'], mode: 'route',
+          hint: '跟随通道路由时必填；直接指定模式下本字段隐藏，由平台按（通道商户, 支付能力）反推', group: '基础' },
+        { key: 'channelMchNo', label: '通道商户号', req: true, mode: 'direct',
+          hint: '从商户端「通道商户」页复制；填写后跳过应用路由策略，需同时选择支付能力', group: '基础' },
+        { key: 'capability', label: '支付能力', combo: 'capability', req: true, mode: 'direct',
+          hint: '平台按（通道商户, 支付能力）反推支付方式，无需再选支付方式', group: '基础' },
+        { key: 'notifyUrl', label: '异步通知地址', def: '@callbackBase/callback/pay', group: '基础' },
+        { key: 'openId', label: '用户 OpenId', hint: '微信 jsapi/mini 场景必填', scene: true, shared: 'openId', group: '场景' },
+        { key: 'authCode', label: '付款码', hint: '被扫支付必填；支付方式须选具体付款码方式或「付款码自动识别」（后者按前缀识别渠道）', scene: true, group: '场景' },
+        { key: 'channelAppId', label: '通道应用 AppId', hint: '微信 wxAppId 等', scene: true, shared: 'channelAppId', group: '场景' },
+        { key: 'description', label: '支付描述', group: '扩展' },
+        { key: 'currency', label: '币种', hint: 'ISO 4217，缺省 cny', group: '扩展' },
+        { key: 'product', label: '支付产品编码', hint: '空则通道路由自动选择', group: '扩展' },
+        { key: 'attach', label: '商户扩展参数', hint: '回调原样返回', group: '扩展' },
+        { key: 'returnUrl', label: '同步跳转地址', group: '扩展' },
+        { key: 'clientIp', label: '客户端 IP', hint: '风控与通道 location_info 使用；空则平台取请求来源 IP', group: '扩展' },
+        { key: 'expiredTime', label: '过期时间', timeQuick: 30, hint: 'GMT+8 yyyy-MM-dd HH:mm:ss，空默认 30 分钟', group: '扩展' },
+        { key: 'limitPay', label: '限制支付类型', csv: true, type: 'List<String>', hint: '逗号分隔，如 no_credit', group: '扩展' },
+        { key: 'extraParam', label: '支付扩展参数(JSON)', area: true, hint: '通道特有长尾参数', group: '扩展' },
+        { key: 'allocation', label: '分账订单', type: 'Boolean', bool: true, hint: '分账链路前置条件，未声明则通道拒绝后续分账', group: '扩展' },
+        { key: 'goodsDetail', label: '商品明细', rows: GOODS_DETAIL, type: 'List<GoodsDetail>', group: '结构化' },
+        { key: 'terminal', label: '终端信息', obj: TERMINAL_INFO, type: 'TerminalInfo', hint: '线下 POS/收银台场景', group: '结构化' }
+      ]
+    },
+    {
+      key: 'gateway-pre-pay', group: '支付', name: '网关预下单', action: '/demo/gateway-pre-pay', api: '/unipay/pay/pre',
+      paramClass: 'GatewayPrePayParam', method: 'gatewayPrePay', resultClass: 'GatewayPrePayResult',
+      fields: [
+        { key: 'bizOrderNo', label: '商户订单号', req: true, gen: 'GW_' },
+        { key: 'title', label: '支付标题', req: true, def: 'DaxPay 网关支付联调' },
+        { key: 'amount', label: '支付金额（分）', req: true, def: '100', type: 'Long', num: true },
+        { key: 'gatewayPayType', label: '网关支付类型', req: true, combo: 'gatewayPayType', hint: 'cashier=统一收银台；aggregate=聚合扫码一码多付' },
         { key: 'notifyUrl', label: '异步通知地址', def: '@callbackBase/callback/pay' },
-        { key: 'allocation', label: '分账订单', type: 'Boolean', bool: true, hint: '分账链路前置条件，未声明则通道拒绝后续分账' },
+        { key: 'allocation', label: '分账订单', type: 'Boolean', bool: true },
         { key: 'description', label: '支付描述' },
         { key: 'currency', label: '币种', hint: 'ISO 4217，缺省 cny' },
-        { key: 'product', label: '支付产品编码', hint: '空则通道路由自动选择' },
-        { key: 'capability', label: '支付能力编码' },
-        { key: 'channelMchNo', label: '通道商户号', hint: '直连路由：填了则跳过应用路由策略，须同时填支付能力，method 可空' },
-        { key: 'openId', label: '用户 OpenId', hint: '微信 jsapi/mini 场景必填' },
-        { key: 'channelAppId', label: '通道应用 AppId', hint: '微信 wxAppId 等' },
-        { key: 'clientIp', label: '客户端 IP', hint: '风控/通道 location_info 用，空则平台取请求来源 IP' },
-        { key: 'authCode', label: '付款码', hint: '被扫支付必填；只传付款码时平台按前缀识别方式' },
-        { key: 'limitPay', label: '限制支付类型', csv: true, type: 'List<String>', hint: '逗号分隔，如 no_credit' },
         { key: 'returnUrl', label: '同步跳转地址' },
-        { key: 'attach', label: '商户扩展参数', hint: '回调原样返回' },
-        { key: 'expiredTime', label: '过期时间', hint: 'GMT+8 yyyy-MM-dd HH:mm:ss，空默认 30 分钟' },
-        { key: 'extraParam', label: '支付扩展参数(JSON)', area: true, hint: '通道特有长尾参数' },
-        { key: 'goodsDetail', label: '商品明细', rows: GOODS_DETAIL, type: 'List<GoodsDetail>' },
-        { key: 'terminal', label: '终端信息', obj: TERMINAL_INFO, type: 'TerminalInfo', hint: '线下 POS/收银台场景' }
+        { key: 'storeNo', label: '门店编号', shared: 'storeNo' },
+        { key: 'clientIp', label: '客户端 IP', hint: '风控/通道 location_info 用，空则平台取请求来源 IP' },
+        { key: 'attach', label: '商户扩展参数' },
+        { key: 'expiredTime', label: '过期时间', timeQuick: 30, hint: 'GMT+8 yyyy-MM-dd HH:mm:ss' },
+        { key: 'extraParam', label: '支付扩展参数(JSON)', area: true },
+        { key: 'goodsDetail', label: '商品明细', rows: GOODS_DETAIL, type: 'List<GoodsDetail>' }
       ]
     },
     {
       key: 'close', group: '支付', name: '关闭订单', action: '/demo/close', api: '/unipay/pay/close',
       paramClass: 'CloseParam', method: 'close', resultClass: 'Void',
       fields: [
-        { key: 'orderNo', label: '平台订单号(tradeNo)', hint: '与商户订单号二选一，优先本字段' },
-        { key: 'bizOrderNo', label: '商户订单号', gen: 'PAY_' },
-        { key: 'useCancel', label: '使用撤销方式', type: 'Boolean', bool: true, hint: '部分通道支持，不支持则忽略' }
+        { key: 'orderNo', label: '平台订单号(tradeNo)', hint: '与商户订单号二选一，优先本字段', ref: 'pay', refFields: ['tradeNo', 'orderNo'], pair: '订单号' },
+        { key: 'bizOrderNo', label: '商户订单号', ref: 'pay', refFields: ['bizOrderNo'], pair: '订单号' },
+        { key: 'useCancel', label: '使用撤销方式', type: 'Boolean', bool: true, hint: '部分通道支持，不支持则忽略；SDK 恒定携带缺省 false' }
       ]
     },
     {
       key: 'query-pay-order', group: '支付', name: '查支付单', action: '/demo/query-pay-order', api: '/unipay/pay/query',
       paramClass: 'PayQueryParam', method: 'queryPayOrder', resultClass: 'PayOrderResult',
       fields: [
-        { key: 'orderNo', label: '平台单号(tradeNo 优先)', hint: '资金交易号优先，兼容平台业务单号；与商户订单号可组合' },
-        { key: 'bizOrderNo', label: '商户订单号', gen: 'PAY_' },
+        { key: 'orderNo', label: '平台单号(tradeNo 优先)', hint: '资金交易号优先，兼容平台业务单号；与商户订单号可组合', ref: 'pay', refFields: ['tradeNo', 'orderNo'], pair: '订单号' },
+        { key: 'bizOrderNo', label: '商户订单号', ref: 'pay', refFields: ['bizOrderNo'], pair: '订单号' },
         { key: 'outOrderNo', label: '通道系统交易号' }
       ]
     },
@@ -347,8 +644,8 @@
       key: 'sync-pay-order', group: '支付', name: '同步支付单', action: '/demo/sync-pay-order', api: '/unipay/pay/sync',
       paramClass: 'PaySyncParam', method: 'syncPayOrder', resultClass: 'PaySyncResult',
       fields: [
-        { key: 'orderNo', label: '平台单号(tradeNo 优先)' },
-        { key: 'bizOrderNo', label: '商户订单号', gen: 'PAY_' },
+        { key: 'orderNo', label: '平台单号(tradeNo 优先)', hint: '与商户订单号二选一，优先本字段', ref: 'pay', refFields: ['tradeNo', 'orderNo'], pair: '订单号' },
+        { key: 'bizOrderNo', label: '商户订单号', ref: 'pay', refFields: ['bizOrderNo'], pair: '订单号' },
         { key: 'outOrderNo', label: '通道系统交易号' }
       ]
     },
@@ -357,8 +654,8 @@
       key: 'refund', group: '退款', name: '退款', action: '/demo/refund', api: '/unipay/refund',
       paramClass: 'RefundParam', method: 'refund', resultClass: 'RefundResult',
       fields: [
-        { key: 'tradeNo', label: '原支付资金交易号', hint: '与商户订单号二选一，优先本字段' },
-        { key: 'bizOrderNo', label: '原支付商户订单号', gen: 'PAY_' },
+        { key: 'tradeNo', label: '原支付资金交易号', hint: '与商户订单号二选一，优先本字段', ref: 'pay', refFields: ['tradeNo', 'orderNo'], pair: '原支付订单' },
+        { key: 'bizOrderNo', label: '原支付商户订单号', ref: 'pay', refFields: ['bizOrderNo'], pair: '原支付订单' },
         { key: 'amount', label: '退款金额（分）', req: true, def: '100', type: 'Long', num: true },
         { key: 'reason', label: '退款原因' },
         { key: 'bizRefundNo', label: '商户退款号', gen: 'RE_', hint: '不传则系统生成' }
@@ -368,21 +665,22 @@
       key: 'query-refund-order', group: '退款', name: '查退款单', action: '/demo/query-refund-order', api: '/unipay/refund/query',
       paramClass: 'RefundQueryParam', method: 'queryRefundOrder', resultClass: 'RefundOrderResult',
       fields: [
-        { key: 'refundNo', label: '平台退款号', hint: '与商户退款号二选一，优先本字段' },
-        { key: 'bizRefundNo', label: '商户退款号', gen: 'RE_' }
+        { key: 'refundNo', label: '平台退款号', hint: '与商户退款号二选一，优先本字段', ref: 'refund', refFields: ['refundNo'], pair: '退款单' },
+        { key: 'bizRefundNo', label: '商户退款号', ref: 'refund', refFields: ['bizRefundNo'], pair: '退款单', gen: 'RE_' }
       ]
     },
     {
       key: 'sync-refund-order', group: '退款', name: '同步退款单', action: '/demo/sync-refund-order', api: '/unipay/refund/sync',
       paramClass: 'RefundSyncParam', method: 'syncRefundOrder', resultClass: 'RefundSyncResult',
       fields: [
-        { key: 'refundNo', label: '平台退款号' },
-        { key: 'bizRefundNo', label: '商户退款号', gen: 'RE_' }
+        { key: 'refundNo', label: '平台退款号', hint: '与商户退款号二选一，优先本字段', ref: 'refund', refFields: ['refundNo'], pair: '退款单' },
+        { key: 'bizRefundNo', label: '商户退款号', ref: 'refund', refFields: ['bizRefundNo'], pair: '退款单', gen: 'RE_' }
       ]
     },
 
+    // 转账为实验性能力，暂不在演示页暴露入口（SDK 方法与 /demo/transfer 端点保留）
     {
-      key: 'transfer', group: '转账', name: '发起转账', action: '/demo/transfer', api: '/unipay/transfer',
+      key: 'transfer', group: '转账', name: '发起转账', hidden: true, action: '/demo/transfer', api: '/unipay/transfer',
       paramClass: 'TransferParam', method: 'transfer', resultClass: 'TransferResult',
       fields: [
         { key: 'channel', label: '转账通道', req: true, opts: TRANSFER_CHANNELS, hint: 'wechat / alipay / douyin' },
@@ -401,31 +699,31 @@
       ]
     },
     {
-      key: 'query-transfer-order', group: '转账', name: '查转账单', action: '/demo/query-transfer-order', api: '/unipay/transfer/query',
+      key: 'query-transfer-order', group: '转账', name: '查转账单', hidden: true, action: '/demo/query-transfer-order', api: '/unipay/transfer/query',
       paramClass: 'TransferQueryParam', method: 'queryTransferOrder', resultClass: 'TransferOrderResult',
       fields: [
-        { key: 'transferNo', label: '平台转账单号', hint: '单独可查' },
-        { key: 'channel', label: '转账通道', opts: TRANSFER_CHANNELS, hint: '与商户转账号配对使用' },
-        { key: 'bizTransferNo', label: '商户转账号', gen: 'TR_', hint: '须与转账通道成对传入' }
+        { key: 'transferNo', label: '平台转账单号', hint: '单独可查', ref: 'transfer', refFields: ['transferNo'], pair: '转账单' },
+        { key: 'channel', label: '转账通道', opts: TRANSFER_CHANNELS, hint: '与商户转账号配对使用', pair: '转账单' },
+        { key: 'bizTransferNo', label: '商户转账号', ref: 'transfer', refFields: ['bizTransferNo'], pair: '转账单', gen: 'TR_', hint: '须与转账通道成对传入' }
       ]
     },
     {
-      key: 'sync-transfer-order', group: '转账', name: '同步转账单', action: '/demo/sync-transfer-order', api: '/unipay/transfer/sync',
+      key: 'sync-transfer-order', group: '转账', name: '同步转账单', hidden: true, action: '/demo/sync-transfer-order', api: '/unipay/transfer/sync',
       paramClass: 'TransferSyncParam', method: 'syncTransferOrder', resultClass: 'TransferSyncResult',
       fields: [
-        { key: 'transferNo', label: '平台转账单号' },
-        { key: 'channel', label: '转账通道', opts: TRANSFER_CHANNELS },
-        { key: 'bizTransferNo', label: '商户转账号', gen: 'TR_' }
+        { key: 'transferNo', label: '平台转账单号', ref: 'transfer', refFields: ['transferNo'], pair: '转账单' },
+        { key: 'channel', label: '转账通道', opts: TRANSFER_CHANNELS, pair: '转账单' },
+        { key: 'bizTransferNo', label: '商户转账号', ref: 'transfer', refFields: ['bizTransferNo'], pair: '转账单', gen: 'TR_' }
       ]
     },
 
     {
-      key: 'alloc', group: '分账', name: '发起分账', action: '/demo/alloc',
+      key: 'alloc', group: '分账', name: '发起分账', action: '/demo/alloc', api: '/unipay/alloc',
       paramClass: 'AllocParam', method: 'alloc', resultClass: 'AllocResult',
       fields: [
         { key: 'bizAllocNo', label: '商户分账单号', req: true, gen: 'AL_', hint: '幂等键，同一应用下唯一' },
-        { key: 'tradeNo', label: '原支付资金交易号', hint: '与商户订单号二选一，优先本字段' },
-        { key: 'bizOrderNo', label: '原支付商户订单号', gen: 'PAY_' },
+        { key: 'tradeNo', label: '原支付资金交易号', hint: '与商户订单号二选一，优先本字段', ref: 'pay', refFields: ['tradeNo', 'orderNo'], pair: '原支付订单' },
+        { key: 'bizOrderNo', label: '原支付商户订单号', ref: 'pay', refFields: ['bizOrderNo'], pair: '原支付订单' },
         { key: 'title', label: '分账标题' },
         { key: 'description', label: '分账描述' },
         { key: 'notifyUrl', label: '异步通知地址', def: '@callbackBase/callback/alloc' },
@@ -435,43 +733,22 @@
       ]
     },
     {
-      key: 'query-alloc-order', group: '分账', name: '查分账单', action: '/demo/query-alloc-order',
+      key: 'query-alloc-order', group: '分账', name: '查分账单', action: '/demo/query-alloc-order', api: '/unipay/query/alloc-order',
       paramClass: 'AllocQueryParam', method: 'queryAllocOrder', resultClass: 'AllocOrderResult',
       fields: [
-        { key: 'allocNo', label: '平台分账单号', hint: '与商户分账单号二选一，优先本字段' },
-        { key: 'bizAllocNo', label: '商户分账单号', gen: 'AL_' }
+        { key: 'allocNo', label: '平台分账单号', hint: '与商户分账单号二选一，优先本字段', ref: 'alloc', refFields: ['allocNo'], pair: '分账单' },
+        { key: 'bizAllocNo', label: '商户分账单号', ref: 'alloc', refFields: ['bizAllocNo'], pair: '分账单', gen: 'AL_' }
       ]
     },
     {
-      key: 'sync-alloc-order', group: '分账', name: '同步分账单', action: '/demo/sync-alloc-order',
+      key: 'sync-alloc-order', group: '分账', name: '同步分账单', action: '/demo/sync-alloc-order', api: '/unipay/sync/order/alloc',
       paramClass: 'AllocSyncParam', method: 'syncAllocOrder', resultClass: 'AllocSyncResult',
       fields: [
-        { key: 'allocNo', label: '平台分账单号' },
-        { key: 'bizAllocNo', label: '商户分账单号', gen: 'AL_' }
+        { key: 'allocNo', label: '平台分账单号', hint: '与商户分账单号二选一，优先本字段', ref: 'alloc', refFields: ['allocNo'], pair: '分账单' },
+        { key: 'bizAllocNo', label: '商户分账单号', ref: 'alloc', refFields: ['bizAllocNo'], pair: '分账单', gen: 'AL_' }
       ]
     },
 
-    {
-      key: 'gateway-pre-pay', group: '网关', name: '网关预下单', action: '/demo/gateway-pre-pay', api: '/unipay/pay/pre',
-      paramClass: 'GatewayPrePayParam', method: 'gatewayPrePay', resultClass: 'GatewayPrePayResult',
-      fields: [
-        { key: 'bizOrderNo', label: '商户订单号', req: true, gen: 'GW_' },
-        { key: 'title', label: '支付标题', req: true, def: 'DaxPay 网关支付联调' },
-        { key: 'amount', label: '支付金额（分）', req: true, def: '100', type: 'Long', num: true },
-        { key: 'gatewayPayType', label: '网关支付类型', req: true, opts: GATEWAY_TYPES, hint: 'cashier=统一收银台；aggregate=聚合扫码一码多付' },
-        { key: 'notifyUrl', label: '异步通知地址', def: '@callbackBase/callback/pay' },
-        { key: 'allocation', label: '分账订单', type: 'Boolean', bool: true },
-        { key: 'description', label: '支付描述' },
-        { key: 'currency', label: '币种', hint: 'ISO 4217，缺省 cny' },
-        { key: 'returnUrl', label: '同步跳转地址' },
-        { key: 'storeNo', label: '门店编号' },
-        { key: 'clientIp', label: '客户端 IP', hint: '风控/通道 location_info 用，空则平台取请求来源 IP' },
-        { key: 'attach', label: '商户扩展参数' },
-        { key: 'expiredTime', label: '过期时间', hint: 'GMT+8 yyyy-MM-dd HH:mm:ss' },
-        { key: 'extraParam', label: '支付扩展参数(JSON)', area: true },
-        { key: 'goodsDetail', label: '商品明细', rows: GOODS_DETAIL, type: 'List<GoodsDetail>' }
-      ]
-    },
     {
       key: 'signed-ping', group: '自检', name: '签名自检探针', action: '/demo/signed-ping', api: '/unipay/ping',
       paramClass: 'PingParam', method: 'signedPing', resultClass: 'PingResult',
@@ -480,15 +757,135 @@
     }
   ];
 
-  var state = { conn: null, current: INTERFACES[0] };
-  var $ = function (id) { return document.getElementById(id); };
-  // 页面配置的浏览器本地存储键（含密钥明文，仅存本机浏览器，服务端不落盘）
+  // 结果区「继续调试」动作：按当前接口把结果里的单号带到下游表单（只跳转预填，不自动发送）
+  var NEXT_ACTIONS = {
+    pay: [
+      { label: '查支付单', itf: 'query-pay-order', map: { orderNo: ['tradeNo', 'orderNo'], bizOrderNo: ['bizOrderNo'] } },
+      { label: '同步支付单', itf: 'sync-pay-order', map: { orderNo: ['tradeNo', 'orderNo'], bizOrderNo: ['bizOrderNo'] } },
+      { label: '关闭订单', itf: 'close', map: { orderNo: ['tradeNo', 'orderNo'], bizOrderNo: ['bizOrderNo'] } },
+      { label: '退款', itf: 'refund', map: { tradeNo: ['tradeNo', 'orderNo'], bizOrderNo: ['bizOrderNo'] } },
+      { label: '发起分账', itf: 'alloc', map: { tradeNo: ['tradeNo', 'orderNo'], bizOrderNo: ['bizOrderNo'] } }
+    ],
+    'gateway-pre-pay': [
+      { label: '查支付单', itf: 'query-pay-order', map: { orderNo: ['orderNo'], bizOrderNo: ['bizOrderNo'] } },
+      { label: '关闭订单', itf: 'close', map: { orderNo: ['orderNo'], bizOrderNo: ['bizOrderNo'] } }
+    ],
+    refund: [
+      { label: '查退款单', itf: 'query-refund-order', map: { refundNo: ['refundNo'], bizRefundNo: ['bizRefundNo'] } },
+      { label: '同步退款单', itf: 'sync-refund-order', map: { refundNo: ['refundNo'], bizRefundNo: ['bizRefundNo'] } }
+    ],
+    transfer: [
+      { label: '查转账单', itf: 'query-transfer-order', map: { transferNo: ['transferNo'], channel: ['channel'], bizTransferNo: ['bizTransferNo'] } },
+      { label: '同步转账单', itf: 'sync-transfer-order', map: { transferNo: ['transferNo'], channel: ['channel'], bizTransferNo: ['bizTransferNo'] } }
+    ],
+    alloc: [
+      { label: '查分账单', itf: 'query-alloc-order', map: { allocNo: ['allocNo'], bizAllocNo: ['bizAllocNo'] } },
+      { label: '同步分账单', itf: 'sync-alloc-order', map: { allocNo: ['allocNo'], bizAllocNo: ['bizAllocNo'] } }
+    ]
+  };
+
+  // 结果单号条：结果里这些字段抽成可点击复制的 chip
+  var NO_KEYS = ['tradeNo', 'orderNo', 'bizOrderNo', 'outOrderNo', 'refundNo', 'bizRefundNo', 'outRefundNo',
+    'transferNo', 'bizTransferNo', 'outTransferNo', 'allocNo', 'bizAllocNo', 'outAllocNo'];
+
+  // 浏览器本地存储键：连接配置（含密钥明文，仅存本机浏览器） / 表单值 / 最近一笔业务单号
+  // 注意：必须声明在 state/formMemory 初始化之前——两者初始化时就会读取本地存储
   var CONFIG_KEY = 'daxpay_demo_config';
+  var FORM_KEY = 'daxpay_demo_forms';
+  var RECENT_KEY = 'daxpay_demo_recent';
+
+  var state = { conn: null, current: INTERFACES[0], recent: loadRecent(), localDefaults: {}, payMode: 'route' };
+  var $ = function (id) { return document.getElementById(id); };
+  // 接口表单值内存缓存（key=接口 key）：切走保存、切回回填（含嵌套 goodsDetail/terminal），仅本页会话内有效
+  // 初始值来自 localStorage（跨刷新保留；单号类字段不落盘，见 persistForms）
+  var formMemory = loadPersistedForms();
+  // 支付方式下拉候选数（说明行展示用）
+  var METHOD_COUNT = Object.keys(METHOD_BY_CODE).length;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  // ==================================================================
+  // 本机持久化：表单值（不含单号类字段）+ 最近一笔业务单号
+  // ==================================================================
+
+  /// 读取本地保存的表单值（解析失败按空处理）；旧版本落盘过的单号类字段在此剔除，
+  /// 保证升级后首次打开也不会带出上一次的单号
+  function loadPersistedForms() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(FORM_KEY) || '{}') || {};
+      Object.keys(saved).forEach(function (k) {
+        var itf = INTERFACES.filter(function (x) { return x.key === k; })[0];
+        if (!itf || !saved[k] || typeof saved[k] !== 'object') { return; }
+        itf.fields.forEach(function (f) {
+          if (isNoField(f)) { delete saved[k][f.key]; }
+        });
+      });
+      return saved;
+    } catch (e) { return {}; }
+  }
+
+  /// 保存表单值：gen（页面生成）与 ref（引用业务单号）两类字段都不落盘，
+  /// 刷新后保持为空，由用户点「生成 / 带入最近」显式取值——避免旧单号被静默复用
+  function persistForms() {
+    try {
+      var out = {};
+      Object.keys(formMemory).forEach(function (k) {
+        var itf = INTERFACES.filter(function (x) { return x.key === k; })[0];
+        if (!itf) { return; }
+        var noKeys = itf.fields.filter(isNoField).map(function (f) { return f.key; });
+        var copy = {};
+        Object.keys(formMemory[k] || {}).forEach(function (fk) {
+          if (noKeys.indexOf(fk) < 0) { copy[fk] = formMemory[k][fk]; }
+        });
+        out[k] = copy;
+      });
+      localStorage.setItem(FORM_KEY, JSON.stringify(out));
+    } catch (e) { /* 本地存储不可用时静默降级为会话内存 */ }
+  }
+
+  /// 读取最近一笔业务单号（支付/退款/分账），用于「关闭订单/退款/查单」等引用字段默认值
+  function loadRecent() {
+    try { return JSON.parse(localStorage.getItem(RECENT_KEY) || 'null') || {}; } catch (e) { return {}; }
+  }
+
+  /// 记住最近一笔成功业务单号：字段口径与各 Param 的「优先」字段一致（支付取 tradeNo/orderNo/bizOrderNo）
+  function rememberRecent(action, data) {
+    if (!data) { return; }
+    var prev = state.recent || {};
+    var next = null;
+    if (action === 'pay' || action === 'gateway-pre-pay') {
+      next = {
+        // tradeNo 未支付时为空，保留上一次的非空值
+        tradeNo: data.tradeNo || (prev.pay || {}).tradeNo,
+        orderNo: data.orderNo || (prev.pay || {}).orderNo,
+        bizOrderNo: data.bizOrderNo || (prev.pay || {}).bizOrderNo
+      };
+      if (next.tradeNo || next.orderNo || next.bizOrderNo) { state.recent.pay = next; }
+    } else if (action === 'query-pay-order') {
+      // 查单返回完整订单：补全 tradeNo（未支付时可能为空，不覆盖已有值）
+      var pay = prev.pay || {};
+      var merged = {
+        tradeNo: data.tradeNo || pay.tradeNo,
+        orderNo: data.orderNo || pay.orderNo,
+        bizOrderNo: data.bizOrderNo || pay.bizOrderNo
+      };
+      if (merged.tradeNo || merged.orderNo || merged.bizOrderNo) { state.recent.pay = merged; }
+    } else if (action === 'refund') {
+      if (data.refundNo || data.bizRefundNo) {
+        state.recent.refund = { refundNo: data.refundNo, bizRefundNo: data.bizRefundNo };
+      }
+    } else if (action === 'alloc') {
+      if (data.allocNo || data.bizAllocNo) {
+        state.recent.alloc = { allocNo: data.allocNo, bizAllocNo: data.bizAllocNo };
+      }
+    } else {
+      return;
+    }
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(state.recent)); } catch (e) { /* 忽略 */ }
   }
 
   // ==================================================================
@@ -517,10 +914,27 @@
     $('cfgServiceUrl').value = cfg.serviceUrl || '';
     $('cfgMchNo').value = cfg.mchNo || '';
     $('cfgAppId').value = cfg.appId || '';
-    $('cfgPrivateKey').value = '';
-    $('cfgPublicKey').value = '';
-    $('cfgPrivHint').textContent = cfg.privateKeySet ? '已配置（留空保持不变，输入新值可替换）' : '未配置，请粘贴 PKCS#8 PEM 私钥';
-    $('cfgPubHint').textContent = cfg.publicKeySet ? '已配置（留空保持不变，输入新值可替换）' : '未配置，请粘贴 X.509 PEM 公钥';
+    // 已配置时把状态写进框内 placeholder 与彩色 hint——空框 + 灰字小提示容易被误判为「没填」
+    renderKeyField('cfgPrivateKey', 'cfgPrivHint', cfg.privateKeySet,
+      '-----BEGIN PRIVATE KEY-----', '未配置，请粘贴 PKCS#8 PEM 私钥');
+    renderKeyField('cfgPublicKey', 'cfgPubHint', cfg.publicKeySet,
+      '-----BEGIN PUBLIC KEY-----', '未配置，请粘贴 X.509 PEM 公钥');
+    // 常用默认值只在浏览器本地，按本地配置回显
+    var d = state.localDefaults || {};
+    $('cfgStoreNo').value = d.storeNo || '';
+    $('cfgTerminalNo').value = d.terminalNo || '';
+    $('cfgOpenId').value = d.openId || '';
+    $('cfgChannelAppId').value = d.channelAppId || '';
+  }
+
+  /// 密钥框回显：已配置时段内 placeholder 直接说明状态，hint 变绿加 ✓（空框 + 灰字小提示易被误判为未填）
+  function renderKeyField(boxId, hintId, isSet, emptyPlaceholder, missingText) {
+    var box = $(boxId);
+    var hint = $(hintId);
+    box.value = '';
+    box.placeholder = isSet ? '已配置：留空保持不变，粘贴新值可替换' : emptyPlaceholder;
+    hint.textContent = isSet ? '✓ 已配置（保存于本机浏览器，留空即保持不变）' : missingText;
+    hint.style.color = isSet ? '#67c23a' : '#e6a23c';
   }
 
   function openCfg() {
@@ -541,6 +955,7 @@
   $('cfgModal').onclick = function (e) { if (e.target === $('cfgModal')) { closeCfg(); } };
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && $('cfgModal').style.display !== 'none') { closeCfg(); }
+    if (e.key === 'Escape' && $('importModal').style.display !== 'none') { closeImport(); }
   });
 
   // 测试连接（两段式，均由服务端中转规避浏览器跨域）：
@@ -580,7 +995,7 @@
     });
   };
 
-  /// 测试连接结果框：追加一行阶段结论（✔/✘ + 编号 + 文本）
+  /// 测试连接结果框：追加一行阶段结论（✔/✘ + 编号 + 文本）；text 在此统一 esc，调用方勿预先转义（否则 & 会二次转义成 &amp;）
   function appendTestLine(stage, ok, text) {
     $('cfgTestBox').style.display = '';
     var div = document.createElement('div');
@@ -602,12 +1017,12 @@
     var ok = !!res.success;
     if (ok) {
       var d = res.data || {};
-      appendTestLine(2, true, '签名链路可用（' + res.durationMs + ' ms）：商户 ' + esc(d.mchNo || '-')
-        + ' / 应用 ' + esc(d.appId || '-') + (d.appFromDefault ? '（默认应用）' : '')
+      appendTestLine(2, true, '签名链路可用（' + res.durationMs + ' ms）：商户 ' + (d.mchNo || '-')
+        + ' / 应用 ' + (d.appId || '-') + (d.appFromDefault ? '（默认应用）' : '')
         + '，商户私钥与平台配置匹配，可发起真实调用');
       return;
     }
-    appendTestLine(2, false, '[' + res.code + '] ' + esc(res.msg || ''));
+    appendTestLine(2, false, '[' + res.code + '] ' + (res.msg || ''));
     if (res.hint) {
       var h = document.createElement('div');
       h.style.cssText = 'font-size:11px;color:#c0c4cc;margin:2px 0 4px 18px';
@@ -661,13 +1076,22 @@
       }
       if (saveLocal) {
         var old = readLocalConfig() || {};
+        // 常用默认值：随连接配置一起落浏览器本地，仅前端使用（服务端不参与）
+        var defaults = {
+          storeNo: $('cfgStoreNo').value.trim(),
+          terminalNo: $('cfgTerminalNo').value.trim(),
+          openId: $('cfgOpenId').value.trim(),
+          channelAppId: $('cfgChannelAppId').value.trim()
+        };
         localStorage.setItem(CONFIG_KEY, JSON.stringify({
           serviceUrl: serviceUrl,
           mchNo: mchNo,
           appId: appId,
           privateKey: privateKey || old.privateKey || '',
-          publicKey: publicKey || old.publicKey || ''
+          publicKey: publicKey || old.publicKey || '',
+          defaults: defaults
         }));
+        state.localDefaults = defaults;
       }
       renderConn(res);
       if (onDone) { onDone(true); }
@@ -706,9 +1130,27 @@
     setTimeout(function () { el.remove(); }, 2600);
   }
 
+  /// 复制文本：优先 clipboard API，非安全上下文（http 非 localhost）回退临时 textarea
+  function copyText(text, okMsg) {
+    var done = function () { toast(okMsg || '已复制'); };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done);
+      return;
+    }
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;left:-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { /* 忽略 */ }
+    ta.remove();
+  }
+
   // 启动：拉服务端配置 → 若有本地配置则回放（页面配置优先）→ 渲染表单与代码
   fetch('/demo/config').then(function (r) { return r.json(); }).then(function (serverCfg) {
     var local = readLocalConfig();
+    // 常用默认值只在浏览器本地（服务端不存）：先装回 state，供表单默认值使用
+    state.localDefaults = (local && local.defaults) || {};
     // 浏览器本地配置回放：密钥仅在本地存过时才提交，避免误清服务端现有配置
     if (local && local.serviceUrl && local.mchNo) {
       var body = { serviceUrl: local.serviceUrl, mchNo: local.mchNo, appId: local.appId || '' };
@@ -728,6 +1170,8 @@
   }).finally(function () {
     renderNav();
     renderForm();
+    // 首次加载也要回填 localStorage 里的表单记忆（单号类字段不在其中，保持为空）
+    applyMemory(formMemory[state.current.key]);
   });
 
   // ==================================================================
@@ -738,7 +1182,7 @@
     var box = $('nav');
     box.innerHTML = '';
     var groups = [];
-    INTERFACES.forEach(function (itf) {
+    INTERFACES.filter(function (itf) { return !itf.hidden; }).forEach(function (itf) {
       if (groups.indexOf(itf.group) < 0) { groups.push(itf.group); }
     });
     groups.forEach(function (g) {
@@ -748,7 +1192,7 @@
       title.className = 'g-title';
       title.textContent = g;
       wrap.appendChild(title);
-      INTERFACES.filter(function (itf) { return itf.group === g; }).forEach(function (itf) {
+      INTERFACES.filter(function (itf) { return itf.group === g && !itf.hidden; }).forEach(function (itf) {
         var btn = document.createElement('button');
         btn.className = 'nav-item' + (itf.key === state.current.key ? ' active' : '');
         btn.textContent = itf.name;
@@ -761,12 +1205,90 @@
   }
 
   function selectInterface(itf) {
+    // 切走前把当前表单值（含嵌套结构与当前模式隐藏字段）存入内存，切回该接口时回填，避免反复调试丢输入
+    formMemory[state.current.key] = collectValues(true);
+    persistForms();
     state.current = itf;
     document.querySelectorAll('.nav-item').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-iface') === itf.key);
     });
     renderForm();
+    applyMemory(formMemory[itf.key]);
     $('resultCard').style.display = 'none';
+  }
+
+  /// 回填接口切换前保存的表单值（渲染完成后调用；嵌套列表逐行重建，嵌套对象逐格回填）
+  /// clearFirst 为 true 时先清空再填（导入 JSON 场景）
+  function applyMemory(saved, clearFirst) {
+    if (clearFirst) { clearForm(); }
+    if (!saved) { return; }
+    var itf = state.current;
+    itf.fields.forEach(function (f) {
+      var v = saved[f.key];
+      if (v === undefined) { return; }
+      if (f.rows) {
+        if (Array.isArray(v) && v.length) {
+          var rowsHolder = document.querySelector('#form [data-rows="' + f.key + '"]');
+          var fieldDiv = rowsHolder ? rowsHolder.closest('.field') : null;
+          if (fieldDiv) {
+            v.forEach(function (item) {
+              // 批量回填不抢焦点（skipFocus），避免导入后页面乱滚
+              addRow(f, fieldDiv, true);
+              var rows = fieldDiv.querySelectorAll('[data-rows="' + f.key + '"] .row-item');
+              var last = rows[rows.length - 1];
+              f.rows.forEach(function (s) {
+                if (item[s.key] !== '' && item[s.key] !== undefined) {
+                  var inp = last.querySelector('[data-sub="' + s.key + '"]');
+                  if (inp) { inp.value = item[s.key]; }
+                }
+              });
+            });
+          }
+        }
+        return;
+      }
+      if (f.obj) {
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+          f.obj.forEach(function (s) {
+            if (v[s.key] !== '' && v[s.key] !== undefined) {
+              var el = document.querySelector('#form [data-obj="' + f.key + '"] [data-sub="' + s.key + '"]');
+              if (el) { el.value = v[s.key]; }
+            }
+          });
+        }
+        return;
+      }
+      // 布尔三态 radio：值 true/false 命中对应项，空串回到「不传」
+      if (f.bool) {
+        var sel = document.querySelectorAll('#form [data-key="' + f.key + '"] input[type="radio"]');
+        sel.forEach(function (r) { r.checked = String(r.value) === String(v); });
+        return;
+      }
+      var el = document.querySelector('#form [data-key="' + f.key + '"]');
+      if (!el) { return; }
+      // csv 列表值拼回逗号分隔文本；布尔/数字统一转字符串（下拉 option 值为字符串）
+      el.value = Array.isArray(v) ? v.join(',') : String(v);
+    });
+    refreshAllCombos();
+    renderCode();
+    updateGroupCounts();
+    applySceneHints();
+  }
+
+  /// 清空当前表单（所有输入含单号一并置空）
+  function clearForm() {
+    document.querySelectorAll('#form input, #form textarea').forEach(function (el) {
+      if (el.type === 'radio') {
+        el.checked = el.value === '';
+      } else if (el.type !== 'checkbox') {
+        el.value = '';
+      }
+    });
+    document.querySelectorAll('#form [data-rows]').forEach(function (box) { box.innerHTML = ''; });
+    refreshAllCombos();
+    renderCode();
+    updateGroupCounts();
+    applySceneHints();
   }
 
   // ==================================================================
@@ -776,43 +1298,178 @@
   function renderForm() {
     var itf = state.current;
     $('formTitle').textContent = itf.name;
-    $('formApi').textContent = 'POST ' + (itf.api || itf.action.replace('/demo/', '/unipay/')) +
-      '   ｜   ' + itf.paramClass + ' → ' + itf.resultClass;
+    // 接口声明真实平台端点时优先展示（如签名探针实际是 POST /unipay/ping 而非 /unipay/signed-ping）
+    var api = itf.api || itf.action.replace('/demo/', '/unipay/');
+    $('formApi').textContent = 'POST ' + api + ' ｜ ' + itf.paramClass + ' → ' + itf.resultClass;
     var box = $('form');
     box.innerHTML = '';
     $('formErr').style.display = 'none';
-    itf.fields.forEach(function (f) { box.appendChild(renderField(f)); });
+    // 支付下单：模式切换条独立于字段网格（不参与请求组装），切换只做字段显隐
+    var modeBox = $('modeBar');
+    modeBox.innerHTML = '';
+    if (itf.modeSwitch) {
+      modeBox.appendChild(renderModeBar());
+    }
+    // 分组渲染：接口声明 groups 时按组出可折叠小节（collapsed 组默认收起）；否则平铺单网格
+    if (itf.groups && itf.groups.length) {
+      itf.groups.forEach(function (g) {
+        var fields = itf.fields.filter(function (f) { return f.group === g.name; });
+        if (!fields.length) { return; }
+        var details = document.createElement('details');
+        details.className = 'field-group';
+        if (!g.collapsed) { details.open = true; }
+        var summary = document.createElement('summary');
+        summary.innerHTML = esc(g.name) + ' <span class="g-count"></span>';
+        details.appendChild(summary);
+        var grid = document.createElement('div');
+        grid.className = 'grid';
+        fields.forEach(function (f) { grid.appendChild(renderField(f)); });
+        details.appendChild(grid);
+        // 折叠状态变化时刷新「已填 N 项」计数（收起时才显示）
+        details.addEventListener('toggle', updateGroupCounts);
+        box.appendChild(details);
+      });
+    } else {
+      var grid = document.createElement('div');
+      grid.className = 'grid';
+      itf.fields.forEach(function (f) { grid.appendChild(renderField(f)); });
+      box.appendChild(grid);
+    }
+    refreshAllCombos();
+    applyPayMode();
+    updateGroupCounts();
+    applySceneHints();
     renderCode();
+  }
+
+  /// 当前支付模式（仅支付下单使用；其余接口固定 route，不影响字段渲染）
+  function payMode() {
+    return state.payMode || 'route';
+  }
+
+  /// 字段在当前支付模式下是否可见（无 mode 元数据的字段始终可见）
+  function fieldVisible(f) {
+    return !f.mode || f.mode === payMode();
+  }
+
+  /// 支付模式切换条：radio 复用 tri-opt 样式，说明行随之变化
+  function renderModeBar() {
+    var bar = document.createElement('div');
+    bar.className = 'mode-bar';
+    bar.innerHTML = '<span class="mode-label">支付模式</span>' +
+      '<div class="tri-radio">' + PAY_MODES.map(function (m) {
+        return '<label class="tri-opt"><input type="radio" name="payMode" value="' + m.code + '"' +
+          (m.code === payMode() ? ' checked' : '') + '><span>' + esc(m.name) + '</span></label>';
+      }).join('') + '</div>' +
+      '<span class="mode-desc" id="payModeDesc"></span>';
+    bar.querySelectorAll('input[name="payMode"]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        state.payMode = this.value;
+        // 只切换显隐：两种模式各自填过的值都保留，切回时原样可见
+        applyPayMode();
+        applySceneHints();
+        renderCode();
+        updateGroupCounts();
+      });
+    });
+    return bar;
+  }
+
+  /// 应用支付模式：显隐带 mode 的字段，同步必填星号与模式说明
+  function applyPayMode() {
+    var itf = state.current;
+    if (!itf.modeSwitch) { return; }
+    document.querySelectorAll('#form [data-field]').forEach(function (fd) {
+      var f = findField(fd.getAttribute('data-field'));
+      if (!f) { return; }
+      fd.style.display = fieldVisible(f) ? '' : 'none';
+      // 必填星号随模式变化（method 仅跟随路由必填，直接指定可空）
+      var star = fd.querySelector('label > span .req');
+      if (star && f.reqIn) {
+        star.style.display = f.reqIn.indexOf(payMode()) >= 0 ? '' : 'none';
+      }
+    });
+    var desc = $('payModeDesc');
+    if (desc) {
+      var cur = PAY_MODES.filter(function (m) { return m.code === payMode(); })[0];
+      desc.textContent = cur ? cur.desc : '';
+    }
+  }
+
+  /// 字段 label 行：字段名 + 必填星号 + 右侧小工具（生成 / 带入最近 / 格式化 / +30 分钟）
+  function labelHtml(f) {
+    var tools = [];
+    // 必填口径随支付模式变化（如 method 仅跟随路由必填，直接指定可空）
+    var required = f.req && (!f.reqIn || f.reqIn.indexOf(payMode()) >= 0);
+    // 单号类字段默认留空，取值动作收到 label 行：gen 生成新号，ref 带入最近一笔成功业务的真实单号
+    if (f.gen) {
+      tools.push('<button type="button" class="mini-btn" data-gen="' + f.key +
+        '" title="生成一个新的业务单号">生成</button>');
+    }
+    if (f.ref && recentValue(f)) {
+      tools.push('<button type="button" class="link-btn" data-ref-fill="' + f.key +
+        '" title="带入最近一笔成功业务的单号">带入最近</button>');
+    }
+    if (f.area) { tools.push('<button type="button" class="link-btn" data-json-fmt="' + f.key + '">格式化</button>'); }
+    if (f.timeQuick) { tools.push('<button type="button" class="link-btn" data-time-quick="' + f.key + '">+' + f.timeQuick + ' 分钟</button>'); }
+    return '<label><span>' + esc(f.label) + (required ? '<span class="req">*</span>' : '') + '</span>' +
+      (tools.length ? '<span class="field-tools">' + tools.join('') + '</span>' : '') + '</label>';
   }
 
   function renderField(f) {
     var div = document.createElement('div');
     div.className = 'field' + (f.full || f.rows || f.obj ? ' full' : '');
-    var label = f.label + (f.req ? '<span class="req">*</span>' : '');
+    // 字段容器带 data-field，供校验红框/场景提示按字段定位
+    div.setAttribute('data-field', f.key);
+    var label = labelHtml(f);
     var hint = f.hint ? '<div class="hint">' + f.hint + '</div>' : '';
 
     if (f.rows) {
-      div.innerHTML = '<label>' + label + '</label><div class="rows" data-rows="' + f.key + '"></div>' +
+      // 列头与数据行同 grid 模板（auto-fit 列 + 末列删除按钮占位），保证列对齐
+      var headCells = f.rows.map(function (s) {
+        return '<span>' + esc(s.ph) + (s.req ? ' *' : '') + '</span>';
+      }).join('') + '<span></span>';
+      div.innerHTML = label + '<div class="rows-head row-item">' + headCells + '</div>' +
+        '<div class="rows" data-rows="' + f.key + '"></div>' +
         '<div style="margin-top:6px"><button class="btn-plain" data-add-row="' + f.key + '">+ 添加一行</button></div>' + hint;
       div.querySelector('[data-add-row]').onclick = function () { addRow(f, div); };
       return div;
     }
     if (f.obj) {
       var cells = f.obj.map(function (s) {
-        return '<input data-sub="' + s.key + '" placeholder="' + esc(s.ph) + '">';
+        return '<input data-sub="' + s.key + '" placeholder="' + esc(s.ph) + '"' +
+          (s.shared && state.localDefaults && state.localDefaults[s.shared] ? ' value="' + esc(state.localDefaults[s.shared]) + '"' : '') +
+          '>';
       }).join('');
-      div.innerHTML = '<label>' + label + '</label><div class="obj-grid" data-obj="' + f.key + '">' + cells + '</div>' + hint;
+      div.innerHTML = label + '<div class="obj-grid" data-obj="' + f.key + '">' + cells + '</div>' + hint;
       return div;
     }
+    // 布尔三态：不传（默认）/ 是 / 否 —— 比下拉更轻，且「不传」语义一目了然
     if (f.bool) {
-      div.innerHTML = '<label>' + label + '</label>' +
-        '<select data-key="' + f.key + '"><option value="">不传（默认）</option>' +
-        '<option value="true">true</option><option value="false">false</option></select>' + hint;
+      var opts = [['', '不传'], ['true', '是'], ['false', '否']].map(function (o, i) {
+        return '<label class="tri-opt"><input type="radio" name="r_' + f.key + '" value="' + o[0] + '"' +
+          (i === 0 ? ' checked' : '') + '><span>' + o[1] + '</span></label>';
+      }).join('');
+      div.innerHTML = label + '<div class="tri-radio" data-key="' + f.key + '">' + opts + '</div>' + hint;
       return div;
     }
     if (f.area) {
-      div.innerHTML = '<label>' + label + '</label><textarea data-key="' + f.key +
+      div.innerHTML = label + '<textarea data-key="' + f.key +
         '" placeholder="' + esc(f.hint || '') + '">' + esc(fieldDefault(f)) + '</textarea>' + hint;
+      return div;
+    }
+    // 分组下拉（支付方式/支付能力/网关类型）：相比原生 datalist——
+    // 已选值时点击仍展开全部候选（可直接换选，不必先清空）、候选显示中文名+编码、支持搜索与清空
+    if (f.combo) {
+      div.innerHTML = label +
+        '<div class="combo" data-combo="' + f.combo + '">' +
+          '<input class="combo-input" data-key="' + f.key + '" autocomplete="off" value="' + esc(fieldDefault(f)) +
+            '" placeholder="可输入或选择">' +
+          '<button type="button" class="combo-clear" title="清空">×</button>' +
+          '<button type="button" class="combo-toggle" title="展开候选">▾</button>' +
+          '<div class="combo-panel" style="display:none"></div>' +
+        '</div>' +
+        '<div class="hint combo-hint" data-combo-hint="' + f.key + '"></div>' + hint;
       return div;
     }
     var listId = f.opts ? 'dl_' + f.key : '';
@@ -820,47 +1477,282 @@
     var datalist = f.opts ? '<datalist id="' + listId + '">' + f.opts.map(function (o) {
       return '<option value="' + o + '"></option>';
     }).join('') + '</datalist>' : '';
-    div.innerHTML = '<label>' + label + '</label>' +
+    div.innerHTML = label +
       '<input data-key="' + f.key + '"' + listAttr + ' value="' + esc(fieldDefault(f)) +
       '" placeholder="' + (f.opts ? '可输入或选择' : '') + '">' + datalist + hint;
     return div;
   }
 
-  /// 嵌套列表：追加一行（子字段由 f.rows 定义）
-  function addRow(f, fieldDiv) {
+  // ==================================================================
+  // 分组下拉（combo）：展开 / 过滤 / 键盘 / 选中 / 清空
+  // ==================================================================
+
+  // 当前展开的下拉容器（全局同时只允许一个）与键盘高亮下标
+  var openComboDiv = null;
+  var comboActiveIndex = -1;
+  // 选中/清空后会把焦点还给输入框，这段时间内抑制「focus 自动展开」，避免刚选完又弹面板
+  var comboSuppressFocusOpen = false;
+
+  /// 把焦点还给下拉输入框；openPanel=false 时抑制随之而来的自动展开
+  function focusComboInput(comboDiv, openPanel) {
+    var inp = comboDiv.querySelector('.combo-input');
+    if (!inp) { return; }
+    if (!openPanel) {
+      comboSuppressFocusOpen = true;
+      setTimeout(function () { comboSuppressFocusOpen = false; }, 150);
+    }
+    inp.focus();
+  }
+
+  /// 渲染候选到面板；keyword 非空时按中文名/编码过滤，返回可见项
+  function renderComboPanel(comboDiv, keyword) {
+    var kind = comboDiv.getAttribute('data-combo');
+    var groups = COMBO_DATA[kind] || [];
+    var kw = (keyword || '').trim().toLowerCase();
+    var input = comboDiv.querySelector('.combo-input');
+    var cur = input.value.trim();
+    var panel = comboDiv.querySelector('.combo-panel');
+    var count = 0;
+    var html = '';
+    groups.forEach(function (g) {
+      var items = g.items.filter(function (m) {
+        if (!kw) { return true; }
+        return m.code.toLowerCase().indexOf(kw) >= 0 || (m.name || '').toLowerCase().indexOf(kw) >= 0;
+      });
+      if (!items.length) { return; }
+      html += '<div class="combo-group">' + esc(g.group) + '</div>';
+      items.forEach(function (m) {
+        count++;
+        html += '<div class="combo-item' + (m.code === cur ? ' selected' : '') + '" data-value="' + esc(m.code) + '">' +
+          '<span class="name">' + esc(m.name) + '</span><span class="code">' + esc(m.code) + '</span></div>';
+      });
+    });
+    if (!count) {
+      html = '<div class="combo-empty">无匹配项；可直接输入平台新增编码（如新增支付方式）</div>';
+    }
+    panel.innerHTML = html;
+    panel.style.display = 'block';
+    comboActiveIndex = -1;
+  }
+
+  /// 展开下拉：总是展示全部候选（已选项只做高亮），因此选过之后仍可直接换选
+  function openCombo(comboDiv, keyword) {
+    if (openComboDiv && openComboDiv !== comboDiv) { closeCombo(); }
+    openComboDiv = comboDiv;
+    renderComboPanel(comboDiv, keyword == null ? '' : keyword);
+  }
+
+  function closeCombo() {
+    if (!openComboDiv) { return; }
+    var panel = openComboDiv.querySelector('.combo-panel');
+    if (panel) { panel.style.display = 'none'; }
+    openComboDiv = null;
+    comboActiveIndex = -1;
+  }
+
+  /// 选中某项：写回输入框并派发 input/change（驱动代码预览、场景提示、本地记忆）
+  function pickComboItem(comboDiv, code) {
+    var input = comboDiv.querySelector('.combo-input');
+    input.value = code;
+    closeCombo();
+    refreshCombo(comboDiv);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    focusComboInput(comboDiv, false);
+    try { input.setSelectionRange(code.length, code.length); } catch (e) { /* 忽略 */ }
+  }
+
+  /// 刷新某个下拉的已选状态：× 清空按钮显隐、当前项高亮、说明行文案
+  function refreshCombo(comboDiv) {
+    var input = comboDiv.querySelector('.combo-input');
+    if (!input) { return; }
+    var kind = comboDiv.getAttribute('data-combo');
+    var val = input.value.trim();
+    comboDiv.classList.toggle('has-value', !!val);
+    var hint = comboDiv.parentElement.querySelector('[data-combo-hint="' + input.getAttribute('data-key') + '"]');
+    if (hint) { hint.innerHTML = comboHintText(kind, val); }
+    var panel = comboDiv.querySelector('.combo-panel');
+    if (panel && panel.style.display !== 'none') {
+      panel.querySelectorAll('.combo-item').forEach(function (item) {
+        item.classList.toggle('selected', item.getAttribute('data-value') === val);
+      });
+    }
+  }
+
+  /// 说明行文案：method 附带场景字段提示；capability/gatewayPayType 给出用途说明；其余显示中文名
+  function comboHintText(kind, val) {
+    if (!val) {
+      if (kind === 'method') {
+        return '可输入或选择，共 ' + METHOD_COUNT + ' 个已知编码；也支持平台新增编码';
+      }
+      if (kind === 'capability') {
+        return '直接指定通道商户时必填，需与通道商户的支付产品匹配';
+      }
+      if (kind === 'gatewayPayType') {
+        return 'cashier = 统一收银台；aggregate = 聚合扫码一码多付';
+      }
+      return '可输入或选择';
+    }
+    var info = (COMBO_INDEX[kind] || {})[val];
+    if (!info) { return '未在已知编码表中，按平台字典编码填写'; }
+    var text = '<b style="color:#409eff">' + esc(info.group + ' · ' + info.name) + '</b>';
+    if (kind === 'method') {
+      text += ' ｜ ' + (info.need && info.need.length
+        ? '本方式通常需要：' + info.need.map(function (k) { return esc(FIELD_LABELS[k] || k); }).join('、')
+        : '本方式通常无需额外场景字段');
+      if (info.desc) { text += '<br>' + esc(info.desc); }
+    }
+    return text;
+  }
+
+  /// 刷新全部下拉状态（表单渲染 / 回填 / 清空后调用）
+  function refreshAllCombos() {
+    document.querySelectorAll('#form .combo').forEach(refreshCombo);
+  }
+
+  // 下拉交互用事件委托：表单重渲染后无需重新绑定
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) { return; }
+    var toggle = t.closest('.combo-toggle');
+    if (toggle) {
+      var cd = toggle.closest('.combo');
+      if (openComboDiv === cd) { closeCombo(); } else { openCombo(cd, ''); }
+      e.preventDefault();
+      return;
+    }
+    var clearBtn = t.closest('.combo-clear');
+    if (clearBtn) {
+      var cd2 = clearBtn.closest('.combo');
+      var inp = cd2.querySelector('.combo-input');
+      inp.value = '';
+      closeCombo();
+      refreshCombo(cd2);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      focusComboInput(cd2, false);
+      return;
+    }
+    var item = t.closest('.combo-item');
+    if (item) {
+      pickComboItem(item.closest('.combo'), item.getAttribute('data-value'));
+      return;
+    }
+    var comboIn = t.closest('.combo');
+    if (comboIn && t.tagName === 'INPUT') {
+      // 点击输入框：总是展开全部候选（已选值时同样展开，便于直接换选）
+      openCombo(comboIn, '');
+      return;
+    }
+    // 点击下拉以外的区域：收起
+    if (openComboDiv && !t.closest('.combo')) { closeCombo(); }
+  });
+
+  // 焦点进入下拉输入框时同样展开全部候选（Tab 进入、点击均可；刚选中/清空的回焦除外）
+  document.addEventListener('focusin', function (e) {
+    if (comboSuppressFocusOpen) { return; }
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('combo-input')) {
+      openCombo(t.closest('.combo'), '');
+    }
+  });
+
+  // 键盘操作：↑↓ 移动高亮、Enter 选中、Esc 收起
+  document.addEventListener('keydown', function (e) {
+    if (!openComboDiv) { return; }
+    var panel = openComboDiv.querySelector('.combo-panel');
+    var items = Array.prototype.slice.call(panel.querySelectorAll('.combo-item'));
+    if (!items.length) { return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      var delta = e.key === 'ArrowDown' ? 1 : -1;
+      comboActiveIndex = Math.min(items.length - 1, Math.max(0, comboActiveIndex + delta));
+      items.forEach(function (it, i) { it.classList.toggle('active', i === comboActiveIndex); });
+      items[comboActiveIndex].scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (comboActiveIndex >= 0 && comboActiveIndex < items.length) {
+        e.preventDefault();
+        pickComboItem(openComboDiv, items[comboActiveIndex].getAttribute('data-value'));
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      var cd = openComboDiv;
+      closeCombo();
+      var inp = cd.querySelector('.combo-input');
+      if (inp) { inp.blur(); }
+    }
+  });
+
+  /// 嵌套列表：追加一行（子字段由 f.rows 定义；skipFocus 用于批量回填不抢焦点）
+  function addRow(f, fieldDiv, skipFocus) {
     var box = fieldDiv.querySelector('[data-rows="' + f.key + '"]');
     var row = document.createElement('div');
     row.className = 'row-item';
     var cells = f.rows.map(function (s) {
-      var listAttr = s.opts ? ' list="dl_sub_' + s.key + '"' : '';
-      return '<input data-sub="' + s.key + '"' + listAttr + ' placeholder="' + esc(s.ph) + '">';
+      // 固定枚举子字段用原生 select：选中后仍可重新展开切换，候选也不会只剩编码
+      if (s.opts) {
+        return '<select data-sub="' + s.key + '"><option value="">' + esc(s.ph) + '…</option>' +
+          s.opts.map(function (o) { return '<option value="' + o + '">' + o + '</option>'; }).join('') + '</select>';
+      }
+      // 子字段支持共享默认值（门店编号/终端设备号）
+      var sharedVal = s.shared && state.localDefaults && state.localDefaults[s.shared] ? state.localDefaults[s.shared] : '';
+      return '<input data-sub="' + s.key + '" placeholder="' + esc(s.ph) + '"' +
+        (sharedVal ? ' value="' + esc(sharedVal) + '"' : '') + '>';
     }).join('');
     row.innerHTML = cells + '<button class="row-del">删除</button>';
-    row.querySelector('.row-del').onclick = function () { row.remove(); renderCode(); };
-    // 子字段输入实时刷新代码预览
-    row.querySelectorAll('input').forEach(function (inp) {
+    row.querySelector('.row-del').onclick = function () { row.remove(); renderCode(); updateGroupCounts(); };
+    // 子字段输入实时刷新代码预览（select 用 change）
+    row.querySelectorAll('input, select').forEach(function (inp) {
       inp.addEventListener('input', debouncedCode);
+      inp.addEventListener('change', debouncedCode);
     });
     box.appendChild(row);
-    // 带选项的子字段：datalist 整个字段容器只挂一份，避免多行重复 id
-    if (!fieldDiv.querySelector('[data-dl="' + f.key + '"]')) {
-      var dl = f.rows.filter(function (s) { return s.opts; }).map(function (s) {
-        return '<datalist id="dl_sub_' + s.key + '">' + s.opts.map(function (o) {
-          return '<option value="' + o + '"></option>';
-        }).join('') + '</datalist>';
-      }).join('');
-      if (dl) {
-        var holder = document.createElement('div');
-        holder.setAttribute('data-dl', f.key);
-        holder.innerHTML = dl;
-        fieldDiv.appendChild(holder);
-      }
+    // 新增行自动聚焦第一格，连续添加时不用再点一次
+    if (!skipFocus) {
+      var first = row.querySelector('input, select');
+      if (first) { first.focus(); }
     }
     renderCode();
+    updateGroupCounts();
   }
 
+  /// 单号类字段：gen=页面生成的新单号，ref=引用业务单号。两类都不预填、不落盘
+  function isNoField(f) {
+    return !!(f.gen || f.ref);
+  }
+
+  /// 最近一笔成功业务里的引用单号：按 refFields 优先级取第一个非空值，没有返回空串
+  function recentValue(f) {
+    var r = (state.recent || {})[f.ref];
+    if (!r) { return ''; }
+    var keys = f.refFields || [];
+    for (var i = 0; i < keys.length; i++) {
+      if (r[keys[i]]) { return r[keys[i]]; }
+    }
+    return '';
+  }
+
+  /// 新业务单号：前缀 + 毫秒时间戳 + 3 位随机数，连点也不会生成重复号
+  function genOrderNo(f) {
+    return f.gen + Date.now() + String(Math.floor(Math.random() * 900 + 100));
+  }
+
+  /// 当前接口内的字段定义（点击「生成 / 带入最近」时按 key 反查元数据）
+  function findField(key) {
+    return (state.current.fields || []).filter(function (f) { return f.key === key; })[0] || null;
+  }
+
+  /// 字段默认值：连接配置默认值 > 固定默认值；单号类字段（gen/ref）一律留空
+  ///
+  /// 旧单号被静默复用是误关单/误退款的常见来源，因此 gen 与 ref 都不再自动回填：
+  /// gen 点「生成」、ref 从结果区「继续调试」或点「带入最近」显式取值
   function fieldDefault(f) {
-    if (f.gen) { return f.gen + Date.now(); }
+    if (f.shared && state.localDefaults && state.localDefaults[f.shared]) {
+      return state.localDefaults[f.shared];
+    }
     if (f.def) {
       if (f.def.indexOf('@callbackBase') === 0 && state.conn) {
         return state.conn.callbackBase + f.def.substring('@callbackBase'.length);
@@ -870,15 +1762,54 @@
     return '';
   }
 
+  /// 支付方式联动：场景字段「本方式需要」徽标/弱化（说明行文案由 refreshCombo 统一维护）
+  function applySceneHints() {
+    var itf = state.current;
+    if (!itf.methodField) { return; }
+    var val = '';
+    if (itf.modeSwitch && payMode() === 'direct') {
+      // 直接指定模式：支付方式不填，场景提示改按支付能力判定（平台能力码与方式码同码）
+      var capEl = document.querySelector('#form [data-key="capability"]');
+      val = capEl ? capEl.value.trim() : '';
+    } else {
+      var el = document.querySelector('#form [data-key="' + itf.methodField + '"]');
+      val = el ? el.value.trim() : '';
+    }
+    var info = METHOD_BY_CODE[val];
+    var need = info ? info.need : [];
+    itf.fields.forEach(function (f) {
+      if (!f.scene) { return; }
+      var fd = document.querySelector('#form [data-field="' + f.key + '"]');
+      if (!fd) { return; }
+      var needThis = need.indexOf(f.key) >= 0;
+      fd.classList.toggle('field-dim', !!val && !needThis);
+      var lbl = fd.querySelector('label');
+      if (!lbl) { return; }
+      var badge = lbl.querySelector('.need-badge');
+      if (needThis && !badge) {
+        var span = document.createElement('span');
+        span.className = 'need-badge';
+        span.textContent = '本方式需要';
+        lbl.insertBefore(span, lbl.querySelector('.field-tools'));
+      } else if (!needThis && badge) {
+        badge.remove();
+      }
+    });
+  }
+
   // ==================================================================
   // 表单值收集（供请求组装与代码预览共用）
   // ==================================================================
 
-  /// 收集当前表单值为普通对象；nested 为 true 时同时返回嵌套结构
-  function collectValues() {
+  /// 收集当前表单值为普通对象
+  ///
+  /// includeHidden=true 时连同当前支付模式下隐藏的字段一起收集——仅用于跨接口记忆，
+  /// 请求组装/代码预览必须保持默认（只收集当前模式可见字段）
+  function collectValues(includeHidden) {
     var itf = state.current;
     var values = {};
     itf.fields.forEach(function (f) {
+      if (!includeHidden && !fieldVisible(f)) { return; }
       if (f.rows) {
         var arr = [];
         document.querySelectorAll('#form [data-rows="' + f.key + '"] .row-item').forEach(function (row) {
@@ -907,6 +1838,13 @@
         if (any2) { values[f.key] = obj; }
         return;
       }
+      // 布尔三态 radio：只有显式选「是/否」才提交，选「不传」保持缺省
+      if (f.bool) {
+        var checked = document.querySelector('#form [data-key="' + f.key + '"] input[type="radio"]:checked');
+        var bv = checked ? checked.value : '';
+        if (bv) { values[f.key] = bv === 'true'; }
+        return;
+      }
       var el = document.querySelector('#form [data-key="' + f.key + '"]');
       var val = el ? el.value.trim() : '';
       if (!val) { return; }
@@ -931,20 +1869,28 @@
     return v;
   }
 
-  /// 发送前的校验（只校验必填与类型，空值一律不提交，交由平台/SDK 默认值）
+  /// 发送前的校验（必填/类型/JSON/成对二选一；返回 { texts, fields } 供 banner + 红框定位）
   function validate() {
     var itf = state.current;
     var bad = [];
+    var badFields = [];
+    var pairs = {};
+    function push(msg, key) {
+      bad.push(msg);
+      if (key && badFields.indexOf(key) < 0) { badFields.push(key); }
+    }
     itf.fields.forEach(function (f) {
+      // 当前支付模式隐藏的字段不参与校验（如跟随路由时的通道商户号/支付能力）
+      if (!fieldVisible(f)) { return; }
       if (f.rows) {
         var rows = document.querySelectorAll('#form [data-rows="' + f.key + '"] .row-item');
-        if (f.req && !rows.length) { bad.push(f.label + '（至少一行）'); return; }
+        if (f.req && !rows.length) { push(f.label + '（至少一行）', f.key); return; }
         rows.forEach(function (row, i) {
           f.rows.forEach(function (s) {
             var v = ((row.querySelector('[data-sub="' + s.key + '"]') || {}).value || '').trim();
-            if (s.req && !v) { bad.push(f.label + ' 第' + (i + 1) + '行 ' + s.ph); }
+            if (s.req && !v) { push(f.label + ' 第' + (i + 1) + '行 ' + s.ph, f.key); }
             if (v && (s.type === 'Long' || s.type === 'Integer') && !/^-?\d+$/.test(v)) {
-              bad.push(f.label + ' 第' + (i + 1) + '行 ' + s.ph + '（须为整数）');
+              push(f.label + ' 第' + (i + 1) + '行 ' + s.ph + '（须为整数）', f.key);
             }
           });
         });
@@ -954,32 +1900,72 @@
         f.obj.forEach(function (s) {
           var v = ((document.querySelector('#form [data-obj="' + f.key + '"] [data-sub="' + s.key + '"]') || {}).value || '').trim();
           if (v && (s.type === 'Long' || s.type === 'Integer') && !/^-?\d+$/.test(v)) {
-            bad.push(f.label + ' ' + s.ph + '（须为整数）');
+            push(f.label + ' ' + s.ph + '（须为整数）', f.key);
           }
         });
         return;
       }
-      var el = document.querySelector('#form [data-key="' + f.key + '"]');
-      var val = el ? el.value.trim() : '';
+      var val = '';
+      if (f.bool) {
+        var checked = document.querySelector('#form [data-key="' + f.key + '"] input[type="radio"]:checked');
+        val = checked ? checked.value : '';
+      } else {
+        var el = document.querySelector('#form [data-key="' + f.key + '"]');
+        val = el ? el.value.trim() : '';
+      }
+      // 成对字段先登记（不论是否有值），空值提前返回不能漏掉 pair 汇总
+      if (f.pair) {
+        pairs[f.pair] = pairs[f.pair] || { any: false, fields: [] };
+        pairs[f.pair].fields.push(f.key);
+        if (val) { pairs[f.pair].any = true; }
+      }
       if (!val) {
-        if (f.req) { bad.push(f.label); }
+        // 必填口径随模式变化（method 仅跟随路由必填）
+        if (f.req && (!f.reqIn || f.reqIn.indexOf(payMode()) >= 0)) { push(f.label, f.key); }
         return;
       }
-      if (f.num && !/^-?\d+$/.test(val)) { bad.push(f.label + '（须为整数）'); }
+      if (f.num && !/^-?\d+$/.test(val)) { push(f.label + '（须为整数）', f.key); }
       if (f.area) {
-        try { JSON.parse(val); } catch (e) { bad.push(f.label + '（JSON 不合法）'); }
+        try { JSON.parse(val); } catch (e) { push(f.label + '（JSON 不合法）', f.key); }
       }
     });
-    return bad;
+    Object.keys(pairs).forEach(function (name) {
+      if (!pairs[name].any) {
+        push('请至少填写一项：' + name, pairs[name].fields[0]);
+      }
+    });
+    return { texts: bad, fields: badFields };
+  }
+
+  /// 校验失败渲染：banner 汇总 + 出错字段红框 + 滚动到首个错误字段
+  function showFormErrors(result) {
+    var banner = $('formErr');
+    if (!result.texts.length) {
+      banner.style.display = 'none';
+      return;
+    }
+    banner.innerHTML = '请检查 ' + result.texts.length + ' 项：' +
+      result.texts.map(function (t, i) {
+        return '<span class="err-link" data-jump-field="' + esc(result.fields[i] || '') + '">' + esc(t) + '</span>';
+      }).join('、');
+    banner.style.display = 'block';
+    document.querySelectorAll('#form .field-error').forEach(function (el) { el.classList.remove('field-error'); });
+    result.fields.forEach(function (k) {
+      var fd = document.querySelector('#form [data-field="' + k + '"]');
+      if (fd) { fd.classList.add('field-error'); }
+    });
+    var first = document.querySelector('#form .field-error');
+    if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   }
 
   $('sendBtn').onclick = function () {
-    var bad = validate();
-    if (bad.length) {
-      $('formErr').textContent = '请检查：' + bad.join('、');
-      $('formErr').style.display = 'block';
+    var result = validate();
+    if (result.texts.length) {
+      showFormErrors(result);
       return;
     }
+    $('formErr').style.display = 'none';
+    document.querySelectorAll('#form .field-error').forEach(function (el) { el.classList.remove('field-error'); });
     send(state.current.action, collectValues());
   };
 
@@ -1000,27 +1986,220 @@
   }
 
   // ==================================================================
+  // 工具栏：重置 / 导入 / 导出
+  // ==================================================================
+
+  // 重置：清空当前接口表单记忆并重新渲染（单号一并清空，需要新号点字段右侧「生成」）
+  $('resetBtn').onclick = function () {
+    if (!confirm('重置当前表单？所有输入将清空（包括单号）')) { return; }
+    delete formMemory[state.current.key];
+    persistForms();
+    renderForm();
+    toast('表单已重置');
+  };
+
+  // 导出：把当前表单值复制为 JSON（嵌套结构原样输出）
+  $('exportBtn').onclick = function () {
+    copyText(JSON.stringify(collectValues(), null, 2), '请求参数 JSON 已复制');
+  };
+
+  // 导入：弹窗粘贴 JSON → 覆盖当前表单（嵌套列表/对象逐项回填）
+  $('importBtn').onclick = function () {
+    $('importText').value = '';
+    $('importMsg').textContent = '';
+    $('importModal').style.display = 'flex';
+    $('importText').focus();
+  };
+  function closeImport() { $('importModal').style.display = 'none'; }
+  $('importClose').onclick = closeImport;
+  $('importCancel').onclick = closeImport;
+  $('importModal').onclick = function (e) { if (e.target === $('importModal')) { closeImport(); } };
+  $('importApply').onclick = function () {
+    var text = $('importText').value.trim();
+    if (!text) { $('importMsg').textContent = '请先粘贴 JSON'; return; }
+    var obj;
+    try {
+      obj = JSON.parse(text);
+    } catch (e) {
+      $('importMsg').textContent = 'JSON 不合法：' + e.message;
+      return;
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+      $('importMsg').textContent = '请粘贴一个 JSON 对象（键值对）';
+      return;
+    }
+    // 先清空再回填，避免旧值残留；JSON 显式给出的单号照常填入（导入是显式动作），未给出的保持为空
+    applyMemory(obj, true);
+    closeImport();
+    toast('已填入表单');
+  };
+
+  // 字段级小工具：生成单号 / 带入最近单号 / JSON 格式化 / 过期时间 +N 分钟（事件委托，重渲染后无需重新绑定）
+  document.addEventListener('click', function (e) {
+    // 生成：写入一个新单号，复用手动输入的 input 事件链（代码预览、折叠组计数随之刷新）
+    var genBtn = e.target.closest && e.target.closest('[data-gen]');
+    if (genBtn) {
+      var genKey = genBtn.getAttribute('data-gen');
+      var genField = findField(genKey);
+      var genInput = document.querySelector('#form [data-key="' + genKey + '"]');
+      if (genField && genInput) {
+        genInput.value = genOrderNo(genField);
+        genInput.dispatchEvent(new Event('input', { bubbles: true }));
+        genInput.focus();
+        try { genInput.setSelectionRange(genInput.value.length, genInput.value.length); } catch (err) { /* 忽略 */ }
+      }
+      return;
+    }
+    // 带入最近：只在存在最近一笔成功业务时出现，取值为平台返回的真实单号
+    var refBtn = e.target.closest && e.target.closest('[data-ref-fill]');
+    if (refBtn) {
+      var refKey = refBtn.getAttribute('data-ref-fill');
+      var refField = findField(refKey);
+      var refVal = refField ? recentValue(refField) : '';
+      if (!refVal) { toast('暂无可带入的单号，请先完成一笔支付'); return; }
+      var refInput = document.querySelector('#form [data-key="' + refKey + '"]');
+      if (refInput) {
+        refInput.value = refVal;
+        refInput.dispatchEvent(new Event('input', { bubbles: true }));
+        toast('已带入最近一笔：' + refVal);
+      }
+      return;
+    }
+    var fmtBtn = e.target.closest && e.target.closest('[data-json-fmt]');
+    if (fmtBtn) {
+      var key = fmtBtn.getAttribute('data-json-fmt');
+      var area = document.querySelector('#form [data-key="' + key + '"]');
+      if (!area || !area.value.trim()) { toast('还没有内容可格式化'); return; }
+      try {
+        area.value = JSON.stringify(JSON.parse(area.value), null, 2);
+        debouncedCode();
+        toast('已格式化');
+      } catch (err) {
+        toast('JSON 不合法：' + err.message);
+      }
+      return;
+    }
+    var quickBtn = e.target.closest && e.target.closest('[data-time-quick]');
+    if (quickBtn) {
+      var k2 = quickBtn.getAttribute('data-time-quick');
+      var inp = document.querySelector('#form [data-key="' + k2 + '"]');
+      if (!inp) { return; }
+      var mins = parseInt(k2 === '' ? '30' : quickBtn.textContent.replace(/[^\d]/g, ''), 10) || 30;
+      var t = new Date(Date.now() + mins * 60 * 1000);
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+      inp.value = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) + ' ' +
+        pad(t.getHours()) + ':' + pad(t.getMinutes()) + ':' + pad(t.getSeconds());
+      debouncedCode();
+      return;
+    }
+    // banner 里点错误项：滚动到对应字段
+    var jump = e.target.closest && e.target.closest('[data-jump-field]');
+    if (jump) {
+      var fk = jump.getAttribute('data-jump-field');
+      var fd = fk ? document.querySelector('#form [data-field="' + fk + '"]') : null;
+      if (fd) { fd.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      return;
+    }
+    // 请求/响应 pre 的复制按钮
+    var cp = e.target.closest && e.target.closest('[data-copy]');
+    if (cp) {
+      var pre = $(cp.getAttribute('data-copy'));
+      if (pre) { copyText(pre.textContent, '已复制'); }
+    }
+  });
+
+  // ==================================================================
   // 右栏：SDK 调用代码生成（字段元数据驱动，新增接口零额外成本）
   // ==================================================================
 
   var codeTimer = null;
   function debouncedCode() {
     clearTimeout(codeTimer);
-    codeTimer = setTimeout(renderCode, 200);
+    codeTimer = setTimeout(function () {
+      renderCode();
+      updateGroupCounts();
+      persistForms();
+    }, 200);
   }
-  // 表单输入实时刷新代码预览
+  // 表单输入实时刷新代码预览（顺带刷新折叠组计数、落本地记忆、支付方式联动提示、下拉候选过滤）
   document.addEventListener('input', function (e) {
-    if (e.target.closest && e.target.closest('#form')) { debouncedCode(); }
+    if (e.target.closest && e.target.closest('#form')) {
+      // 下拉输入框：面板展开时按输入内容过滤候选，并刷新已选状态/说明行
+      var comboDiv = e.target.closest('.combo');
+      if (comboDiv && e.target.classList && e.target.classList.contains('combo-input')) {
+        refreshCombo(comboDiv);
+        if (openComboDiv === comboDiv) { renderComboPanel(comboDiv, e.target.value); }
+      }
+      var typedKey = e.target.getAttribute ? e.target.getAttribute('data-key') : '';
+      if (typedKey && typedKey === (state.current.methodField || '')) {
+        applySceneHints();
+      } else if (typedKey === 'capability' && state.current.modeSwitch && payMode() === 'direct') {
+        applySceneHints();
+      }
+      debouncedCode();
+    }
   });
   document.addEventListener('change', function (e) {
     if (e.target.closest && e.target.closest('#form')) { debouncedCode(); }
   });
+
+  /// 折叠组「已填 N 项」：收起时才显示，避免展开时干扰
+  function updateGroupCounts() {
+    document.querySelectorAll('#form .field-group').forEach(function (g) {
+      var cnt = g.querySelector('.g-count');
+      if (!cnt) { return; }
+      if (g.open) { cnt.textContent = ''; return; }
+      var n = 0;
+      g.querySelectorAll('.field').forEach(function (fd) {
+        // 当前支付模式隐藏的字段不计入「已填」
+        if (fd.style.display === 'none') { return; }
+        var has = false;
+        fd.querySelectorAll('input, textarea').forEach(function (el) {
+          if (el.type === 'radio') { if (el.checked && el.value) { has = true; } return; }
+          if (el.value && String(el.value).trim()) { has = true; }
+        });
+        if (has) { n++; }
+      });
+      cnt.textContent = n ? '（已填 ' + n + ' 项）' : '';
+    });
+  }
 
   function renderCode() {
     var itf = state.current;
     var cfg = state.conn || {};
     var values = collectValues();
     var L = [];
+
+    // 按实际用到的类型拼 import（元数据驱动：嵌套结构/列表只有真正生成对应代码才引入，不堆全量）
+    var imps = {};
+    function imp(n) { imps[n] = true; }
+    imp('cn.daxpay.open.sdk.net.DaxPayConfig');
+    imp('cn.daxpay.open.sdk.net.DaxPayClient');
+    imp('cn.daxpay.open.sdk.param.' + itf.paramClass);
+    if (itf.resultClass !== 'Void') {
+      imp('cn.daxpay.open.sdk.response.DaxResult');
+      imp('cn.daxpay.open.sdk.result.' + itf.resultClass);
+    }
+    itf.fields.forEach(function (f) {
+      var v = values[f.key];
+      var has = v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
+      if (f.rows && has) {
+        imp('java.util.List');
+        imp('java.util.ArrayList');
+        var sub = f.type.replace(/^List</, '').replace(/>$/, '');
+        // 内部类（如 AllocParam.Receiver / TransferParam.ReportInfo）随外部类引入，不单独 import
+        if (sub.indexOf('.') < 0) { imp('cn.daxpay.open.sdk.param.' + sub); }
+      }
+      if (f.obj && has && f.type.indexOf('.') < 0) {
+        imp('cn.daxpay.open.sdk.param.' + f.type);
+      }
+      if (!f.rows && !f.obj && has && (f.csv || f.type === 'List<String>')) {
+        imp('java.util.Arrays');
+        imp('java.util.List');
+      }
+    });
+    L.push(Object.keys(imps).sort().map(function (n) { return 'import ' + n + ';'; }).join('\n'));
+    L.push('');
 
     L.push('// 依赖: cn.daxpay.open:dax-pay-sdk-java');
     L.push('// 密钥不入预览，生产环境从配置中心/环境变量读取');
@@ -1091,7 +2270,7 @@
     return String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   }
 
-  /// 按字段类型生成 Java 字面量
+  /// 按字段类型生成 Java 字面量（open SDK 金额恒为 Long 分，无 BigDecimal）
   function lit(v, f) {
     if (Array.isArray(v)) {
       return 'Arrays.asList(' + v.map(function (x) { return '"' + str(x) + '"'; }).join(', ') + ')';
@@ -1120,33 +2299,20 @@
   }
 
   $('codeCopy').onclick = function () {
-    var text = $('codePre').textContent;
-    var done = function () {
-      $('codeCopy').textContent = '已复制';
-      setTimeout(function () { $('codeCopy').textContent = '复制'; }, 1600);
-    };
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(done);
-    } else {
-      // 非安全上下文（http 非 localhost）无 clipboard API，回退到临时 textarea
-      var ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.cssText = 'position:fixed;left:-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); done(); } catch (e) { /* 忽略 */ }
-      ta.remove();
-    }
+    copyText($('codePre').textContent, '代码已复制');
+    $('codeCopy').textContent = '已复制';
+    setTimeout(function () { $('codeCopy').textContent = '复制'; }, 1600);
   };
 
   // ==================================================================
-  // 代码预览宽度拖拽调整（宽度存 localStorage，双击复位）
+  // 代码预览面板：默认浮层（不占布局宽度），可切「固定」三栏并排、可收起成右下角胶囊
   // ==================================================================
 
-  // 宽度本地存储键；默认/最小/最大（最大还会按窗口宽二次夹取，保证表单栏不被挤没）
+  // 宽度与面板形态都存 localStorage：宽度拖拽写入 --code-w，形态记录「固定/收起」
   var CODE_W_KEY = 'daxpay_demo_code_width';
-  var CODE_W_DEFAULT = 400, CODE_W_MIN = 300, CODE_W_MAX = 900;
-  // 三栏布局的固定占用：导航栏 172 + 两个 gap 28 + 表单栏保底 340
+  var CODE_PANEL_KEY = 'daxpay_demo_code_panel';
+  var CODE_W_DEFAULT = 420, CODE_W_MIN = 300, CODE_W_MAX = 900;
+  // 固定模式的固定占用：导航栏 172 + 两个 gap 28 + 表单栏保底 340
   var LAYOUT_FIXED = 172 + 28 + 340;
 
   function applyCodeWidth(w) {
@@ -1160,7 +2326,31 @@
     return Math.round(Math.min(Math.max(w, CODE_W_MIN), max));
   }
 
+  // 面板形态：默认浮层；pinned=三栏并排，hidden=收进右下角胶囊
+  var codePanel = (function loadCodePanel() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(CODE_PANEL_KEY) || '{}');
+      return { pinned: !!saved.pinned, hidden: !!saved.hidden };
+    } catch (e) {
+      return { pinned: false, hidden: false };
+    }
+  })();
+
+  function saveCodePanel() {
+    localStorage.setItem(CODE_PANEL_KEY, JSON.stringify(codePanel));
+  }
+
+  function applyCodePanel() {
+    document.body.classList.toggle('panel-pinned', codePanel.pinned);
+    document.body.classList.toggle('panel-hidden', codePanel.hidden);
+    // 浮层展开（未固定、未收起）时中栏内容让出面板宽度，避免字段被面板盖住
+    document.body.classList.toggle('panel-float', !codePanel.pinned && !codePanel.hidden);
+    $('codePin').textContent = codePanel.pinned ? '浮动' : '固定';
+    $('codeRestore').classList.toggle('show', codePanel.hidden);
+  }
+
   (function initCodeResize() {
+    applyCodePanel();
     var saved = parseInt(localStorage.getItem(CODE_W_KEY), 10);
     if (saved > 0) { applyCodeWidth(clampCodeWidth(saved)); }
 
@@ -1204,6 +2394,23 @@
       localStorage.setItem(CODE_W_KEY, String(CODE_W_DEFAULT));
     });
 
+    // 「固定」在浮层与三栏并排之间切换；「收起」收进右下角胶囊，胶囊点一下恢复
+    $('codePin').onclick = function () {
+      codePanel.pinned = !codePanel.pinned;
+      saveCodePanel();
+      applyCodePanel();
+    };
+    $('codeFold').onclick = function () {
+      codePanel.hidden = true;
+      saveCodePanel();
+      applyCodePanel();
+    };
+    $('codeRestore').onclick = function () {
+      codePanel.hidden = false;
+      saveCodePanel();
+      applyCodePanel();
+    };
+
     // 窗口尺寸变化时按新宽度重新夹取，避免窗口变小后表单栏被代码栏挤没
     // （放大窗口时同样按存储值还原）
     window.addEventListener('resize', function () {
@@ -1217,6 +2424,12 @@
   // ==================================================================
 
   function showResult(res) {
+    // /demo/signed-ping 等专用 handler 返回顶层平铺结构(code/msg/data 平铺、无 result/signVerified 字段),
+    // 归一为通用渲染结构,否则探针成功会被误报为「调用失败/响应未签名」
+    if (res.result === undefined && res.code !== undefined) {
+      res.result = { code: res.code, msg: res.msg, data: res.data };
+      res._flat = true;
+    }
     $('resultCard').style.display = 'block';
     var bar = $('statusBar');
     bar.innerHTML = '';
@@ -1229,7 +2442,8 @@
     if (result.msg) { bar.appendChild(tag('neutral', esc(result.msg))); }
     if (res.signVerified === true) { bar.appendChild(tag('ok', '响应验签 ✓')); }
     else if (res.signVerified === false) { bar.appendChild(tag('fail', '响应验签 ✗')); }
-    else if (res.responseBody) { bar.appendChild(tag('neutral', '响应未签名（旧版平台/报文解析失败）')); }
+    // 平铺结构的验签结论由专用 handler 语义保证(双向签名链路探针),不再附加「响应未签名」标签
+    else if (res.responseBody && !res._flat) { bar.appendChild(tag('neutral', '响应未签名（旧版平台/报文解析失败）')); }
     if (res.durationMs !== undefined) { bar.appendChild(tag('neutral', res.durationMs + ' ms')); }
     if (res.error) { bar.appendChild(tag('fail', '错误: ' + esc(res.error))); }
 
@@ -1245,9 +2459,88 @@
       pb.style.display = 'none';
     }
 
+    // 成功后记住真实单号：下游接口的引用字段默认值、跨刷新续调都靠它
+    if (ok) { rememberRecent(state.current.key, data); }
+    renderNoChips(data);
+    renderNextActions(state.current.key, data, ok);
+
     $('reqPre').innerHTML = pretty(res.requestBody);
     $('respPre').innerHTML = pretty(res.responseBody);
     $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  /// 单号条：结果里所有 *No 字段渲染为可点击复制的 chip（点击即复制）
+  function renderNoChips(data) {
+    var bar = $('noBar');
+    bar.innerHTML = '';
+    var chips = [];
+    NO_KEYS.forEach(function (k) {
+      if (data && data[k] !== undefined && data[k] !== null && data[k] !== '') {
+        chips.push({ k: k, v: String(data[k]) });
+      }
+    });
+    if (!chips.length) { bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+    var title = document.createElement('span');
+    title.className = 'no-title';
+    title.textContent = '业务单号（点击复制）：';
+    bar.appendChild(title);
+    chips.forEach(function (c) {
+      var chip = document.createElement('span');
+      chip.className = 'no-chip';
+      chip.textContent = c.k + ': ' + c.v;
+      chip.title = '点击复制 ' + c.v;
+      chip.onclick = function () { copyText(c.v, '已复制 ' + c.k); };
+      bar.appendChild(chip);
+    });
+  }
+
+  /// 继续调试：按当前接口把结果单号带到下游接口表单（只预填，不自动发送）
+  function renderNextActions(action, data, ok) {
+    var bar = $('nextBar');
+    bar.innerHTML = '';
+    var actions = (NEXT_ACTIONS[action] || []).filter(function (a) {
+      var target = INTERFACES.filter(function (x) { return x.key === a.itf; })[0];
+      return target && !target.hidden;
+    });
+    if (!ok || !actions.length) { bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+    var title = document.createElement('span');
+    title.className = 'next-title';
+    title.textContent = '继续调试：';
+    bar.appendChild(title);
+    actions.forEach(function (a) {
+      var btn = document.createElement('button');
+      btn.className = 'btn-plain';
+      btn.textContent = a.label;
+      btn.onclick = function () { jumpWith(a, data); };
+      bar.appendChild(btn);
+    });
+  }
+
+  /// 跳到目标接口并预填单号（找不到的目标字段静默跳过）
+  function jumpWith(action, data) {
+    var itf = INTERFACES.filter(function (x) { return x.key === action.itf; })[0];
+    if (!itf) { return; }
+    // 先把当前表单存进内存（含当前模式隐藏字段，切模式后不丢值），切回时还能看到刚才填的内容
+    formMemory[state.current.key] = collectValues(true);
+    persistForms();
+    selectInterface(itf);
+    var filled = [];
+    Object.keys(action.map).forEach(function (fieldKey) {
+      var val = null;
+      action.map[fieldKey].forEach(function (k) {
+        if (val === null && data[k] !== undefined && data[k] !== null && data[k] !== '') { val = String(data[k]); }
+      });
+      if (val === null) { return; }
+      var el = document.querySelector('#form [data-key="' + fieldKey + '"]');
+      if (el) { el.value = val; filled.push(fieldKey); }
+    });
+    renderCode();
+    updateGroupCounts();
+    if (filled.length) {
+      toast('已带入 ' + itf.name + '：' + filled.join('、'));
+    }
   }
 
   function tag(cls, text) {
@@ -1284,7 +2577,7 @@
       var box = $('cbList');
       box.innerHTML = '';
       if (!data.records.length) {
-        box.innerHTML = '<div class="empty">暂无回调，发起支付/退款/转账/分账时将 notifyUrl 指向上方的回调地址，平台通知会实时出现在这里</div>';
+        box.innerHTML = '<div class="empty">暂无回调，发起支付/退款/分账时将 notifyUrl 指向上方的回调地址，平台通知会实时出现在这里</div>';
         return;
       }
       data.records.forEach(function (r) {
