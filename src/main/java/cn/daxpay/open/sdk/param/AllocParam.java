@@ -6,7 +6,7 @@ import java.util.List;
 ///
 /// 对照契约 6.8 节。原支付订单须在**下单时声明** `allocation=true`（分账订单），否则通道拒绝分账。
 /// 接收方列表直接传入完整明细（极简模式，接收方绑定由调用方提前在通道侧完成）。
-/// 金额单位为**分**，公共字段由 DaxPayClient 注入。
+/// `receivers` 与 `groupNo` 二选一；金额单位为**分**，公共字段由 DaxPayClient 注入。
 public class AllocParam {
 
     /// 商户分账单号（幂等键，同一应用下唯一，必填）
@@ -19,8 +19,12 @@ public class AllocParam {
     private String title;
     /// 分账描述
     private String description;
-    /// 接收方列表（至少一个，必填）
+    /// 接收方列表（与 groupNo 二选一，按明细分账时必填）
     private List<Receiver> receivers;
+    /// 分账组编号（与 receivers 二选一；传入后按组成员比例折算金额）
+    private String groupNo;
+    /// 分账完结模式：auto（默认，发起即完结）/ manual（多次分账，须另行调用完结接口）
+    private String finishMode;
     /// 商户扩展参数，回调时原样返回
     private String attach;
     /// 异步通知地址
@@ -77,6 +81,24 @@ public class AllocParam {
 
     public AllocParam setReceivers(List<Receiver> receivers) {
         this.receivers = receivers;
+        return this;
+    }
+
+    public String getGroupNo() {
+        return groupNo;
+    }
+
+    public AllocParam setGroupNo(String groupNo) {
+        this.groupNo = groupNo;
+        return this;
+    }
+
+    public String getFinishMode() {
+        return finishMode;
+    }
+
+    public AllocParam setFinishMode(String finishMode) {
+        this.finishMode = finishMode;
         return this;
     }
 

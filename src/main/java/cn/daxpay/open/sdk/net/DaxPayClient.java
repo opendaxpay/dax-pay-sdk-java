@@ -1,5 +1,6 @@
 package cn.daxpay.open.sdk.net;
 
+import cn.daxpay.open.sdk.param.AllocFinishParam;
 import cn.daxpay.open.sdk.param.AllocParam;
 import cn.daxpay.open.sdk.param.AllocQueryParam;
 import cn.daxpay.open.sdk.param.AllocSyncParam;
@@ -198,6 +199,11 @@ public class DaxPayClient {
     /// 分账便捷方法 — POST /unipay/alloc（原支付单须下单时声明 allocation=true）
     public DaxResult<AllocResult> alloc(AllocParam param) {
         return execute("/unipay/alloc", param, AllocResult.class);
+    }
+
+    /// 分账完结 — POST /unipay/alloc-finish（解冻剩余冻结资金，仅多次分账未完结订单可调用）
+    public DaxResult<AllocResult> finishAllocOrder(AllocFinishParam param) {
+        return execute("/unipay/alloc-finish", param, AllocResult.class);
     }
 
     /// 查询分账订单便捷方法 — POST /unipay/query/alloc-order（仅查本地单，不调通道）
